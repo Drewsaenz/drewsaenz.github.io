@@ -371,8 +371,13 @@ Reliability notes (2026-11-12):
   cached schedule if it is under 24 h old, with a warning, instead of failing (22 transient pregame failures
   by week 13, none of which missed a game). A game that is due still needs CFBD's lines, so that run fails
   loud as before. Every other job and schedule read still fails on a CFBD error.
-- A Kalshi market dated after the last scheduled game (bowls, playoff) is skipped
-  with a warning. Any other unmapped market still fails the snapshot.
+- A Kalshi market with a valid team name, no CFBD game, and a date more than 36 h
+  after the snapshot week's last kickoff (next week's title games or FCS playoffs
+  before CFBD lists them, bowls) is skipped with a warning. Any other unmapped
+  market still fails the snapshot. (2026-11-28: the bound was the season's last
+  game, Army-Navy, so the Dec 4-5 markets failed every pregame run from 10:30 AM
+  CT and 49 week 13 games got no pregame row. Missed pregame rows are not
+  backfilled; those games keep their Tuesday and Friday rows.)
 - The tracker warns when `news:extract` or `news:availability` fails three times
   in a row, and when any other job's latest run failed.
 

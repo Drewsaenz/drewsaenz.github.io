@@ -128,7 +128,9 @@ runJob(`snapshot:${kind}`, async () => {
   await kalshi.confirmSeries();
   const markets = await kalshi.listMarkets('open');
   log.info(`Kalshi: ${markets.length} open markets in ${kalshi.cfg.series_ticker}`);
-  const mapped = mapMarketsToGames(markets, games, aliases.kalshi, (msg) => log.warn(msg));
+  // Markets for later weeks CFBD has not filled in yet (title games, FCS playoffs) are skipped, not fatal.
+  const weekKicks = games.filter((g) => g.week === week).map((g) => Date.parse(g.kickoff_utc));
+  const mapped = mapMarketsToGames(markets, games, aliases.kalshi, (msg) => log.warn(msg), weekKicks.length ? Math.max(...weekKicks) : undefined);
 
   // Which games this snapshot kind covers. Never a game that has already kicked off.
   const selected = mapped.filter(({ game }) => {

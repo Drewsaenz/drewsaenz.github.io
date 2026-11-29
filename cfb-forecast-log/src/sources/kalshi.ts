@@ -161,16 +161,23 @@ export interface MappedMarket {
  * Map Kalshi markets to CFBD games by (yes team, kickoff date). Throws on any
  * market that cannot be mapped to exactly one game — never guess.
  *
- * One exception: a market dated after the last game on the schedule (a bowl or
- * playoff game; the schedule is regular season only) is out of scope. It is
- * skipped with a warning so it cannot stop the regular-season markets.
+ * One exception: a market with no CFBD game that is dated after `scopeEnd` (the
+ * snapshot week's last kickoff; default the last game on the schedule) is out of
+ * scope: a later week whose games CFBD has not listed yet (conference title games,
+ * FCS playoffs) or a bowl. It is skipped with a warning so it cannot stop this
+ * week's markets. A bad team name still fails, and so does a market inside the week.
  */
-export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], aliases: Record<string, string>, warn: (msg: string) => void = () => {}): MappedMarket[] {
+export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], aliases: Record<string, string>, warn: (msg: string) => void = () => {}, scopeEnd?: number): MappedMarket[] {
   const out: MappedMarket[] = [];
   const problems: string[] = [];
   const beyond: string[] = [];
   const WINDOW_MS = 36 * 3_600_000;
-  const lastKickoff = games.length > 0 ? Math.max(...games.map((g) => Date.parse(g.kickoff_utc))) : -Infinity;
+  const lastKickoff = scopeEnd ?? (games.length > 0 ? Math.max(...games.map((g) => Date.parse(g.kickoff_utc))) : -Infinity);
+  const known = new Set<string>();
+  for (const g of games) {
+    known.add(g.home_team);
+    known.add(g.away_team);
+  }
 
   for (const m of markets) {
     const rawTeam = (m.yes_sub_title ?? '').trim();
@@ -187,7 +194,7 @@ export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], ali
     const candidates = games.filter(
       (g) => (g.home_team === team || g.away_team === team) && Math.abs(Date.parse(g.kickoff_utc) - anchor.getTime()) <= WINDOW_MS,
     );
-    if (candidates.length === 0 && anchor.getTime() - lastKickoff > WINDOW_MS) {
+    if (candidates.length === 0 && known.has(team) && anchor.getTime() - lastKickoff > WINDOW_MS) {
       beyond.push(m.ticker);
       continue;
     }
@@ -219,7 +226,7 @@ export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], ali
     });
   }
   if (beyond.length > 0) {
-    warn(`Kalshi: skipped ${beyond.length} market(s) dated after the last scheduled game (postseason is out of scope): ${beyond.slice(0, 6).join(', ')}${beyond.length > 6 ? ', ...' : ''}`);
+    warn(`Kalshi: skipped ${beyond.length} market(s) dated after this week's last game with no CFBD game yet (out of scope): ${beyond.slice(0, 6).join(', ')}${beyond.length > 6 ? ', ...' : ''}`);
   }
   if (problems.length > 0) {
     throw new Error(`Kalshi: ${problems.length} unmapped market(s):\n  ${problems.join('\n  ')}`);
