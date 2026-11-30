@@ -333,6 +333,11 @@ check ignore `previous` facts. Facts stored before 2026-11-09 have `game_ref` NU
 availability-report facts are `upcoming` (or `season` when exempt-Out). Drew approved applying this to the
 existing versions too: it removes wrong data rather than changing what the models do with right data.
 
+2026-11-30: the extraction prompt also tells the model to skip a preview's retelling of an earlier meeting between the teams
+and to return only players on this season's team. A USA TODAY SEC title game preview had recalled the 2024 game (Carson
+Beck hurt, Gunner Stockton in relief) and it was stored as a current season-ending Georgia QB fact; that row (16143) was
+tagged `previous` by hand. Same reasoning: it removes wrong data.
+
 ### `report` snapshot (Wednesday evening)
 
 `npm run snapshot:report`: the same markets as Tuesday, re-priced after the SEC's initial availability report
@@ -403,7 +408,9 @@ data/jobs.log, caffeinate and cron checks, counts). Its only actions are the fix
 (preview = ratings + snapshot:manual + tracker; grade = resolve + tracker; tracker; git pull --ff-only), one at
 a time, POSTs from other origins refused. It writes nothing itself and has no order or Kalshi-auth code.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet
-only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Cron `@reboot` starts it at login.
+only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. It does not start on its own: the crontab has no
+`@reboot` line (checked 2026-11-30, and none in the Nov 23-24 crontab backups). After a restart run `npm run app`, and
+`nohup caffeinate -is >/dev/null 2>&1 &` so the Mac stays awake for the scheduled jobs.
 
 ### `power` (on demand)
 

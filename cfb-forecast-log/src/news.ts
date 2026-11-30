@@ -191,6 +191,7 @@ Also return coaching staff changes as facts with position "coach": a head coach,
 
 Rules:
 - Facts only. Ignore predictions, picks, opinions about how good a player is, recruiting news, and anything about past seasons.
+- Previews often retell an earlier meeting between the two teams ("in the 2024 title game the starter was hurt and his backup came in to win it"). That is history, not availability: return nothing for it, even when it names an injury. Only return a player who is on the team this season.
 - Use the full team name. Resolve pronouns and nicknames from context ("the Horns" -> "Texas", "the Bulldogs" in a Texas vs Mississippi State preview -> "Mississippi State").
 - Auto-captions misspell names. Correct obvious misspellings when the identity is clear from context; otherwise keep the spoken form.
 - One fact per player per status. If the same fact is repeated, return it once.

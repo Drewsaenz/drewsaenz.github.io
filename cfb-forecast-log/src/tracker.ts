@@ -224,7 +224,7 @@ export function collectState(db: Db, now: Date, logText: string, report: { file:
     (missed > 0 ? ` · ${missed} missed` : '') +
     (upcoming > 0 ? ` · ${upcoming} to go` : '') +
     (offSchedule > 0 ? ` · ${offSchedule} Tue/Wed not tracked` : '');
-  if (missed > 0) warnings.push(`${missed} game(s) kicked off without a pregame snapshot. The Mac was probably asleep during their window.`);
+  if (missed > 0) warnings.push(`${missed} game(s) kicked off without a pregame snapshot: the pregame job failed or did not run during their window. Check data/jobs.log.`);
 
   // Stalled pregame runs during the Thu-Sat window.
   const today = chicago(generatedAt, { weekday: 'short' });
