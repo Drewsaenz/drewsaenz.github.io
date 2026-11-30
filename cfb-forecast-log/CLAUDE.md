@@ -408,9 +408,9 @@ data/jobs.log, caffeinate and cron checks, counts). Its only actions are the fix
 (preview = ratings + snapshot:manual + tracker; grade = resolve + tracker; tracker; git pull --ff-only), one at
 a time, POSTs from other origins refused. It writes nothing itself and has no order or Kalshi-auth code.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet
-only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. It does not start on its own: the crontab has no
-`@reboot` line (checked 2026-11-30, and none in the Nov 23-24 crontab backups). After a restart run `npm run app`, and
-`nohup caffeinate -is >/dev/null 2>&1 &` so the Mac stays awake for the scheduled jobs.
+only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Two crontab `@reboot` lines (added 2026-11-30;
+there were none before, whatever this file said) start `caffeinate -is` and `npm run -s app` (output to `data/app.log`)
+after a restart. If either is missing after a reboot, run `npm run app` and `nohup caffeinate -is >/dev/null 2>&1 &` by hand.
 
 ### `power` (on demand)
 
