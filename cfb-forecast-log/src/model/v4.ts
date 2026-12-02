@@ -339,7 +339,10 @@ export function layeredStatuses(db: Db, cfg: ModelV4Config, src: NonNullable<Mod
   }
 
   // 2. Corroborated shows and articles, newer than the report.
-  const after = reportAt ?? since;
+  // With no report, news from before the team's previous game is about that game, not this one
+  // (2026-12-01, Drew: UCLA's QB was "out" for USC in pre-game reports, played, and still counted as out for Indiana).
+  // Season-long statuses stated earlier still count through the clause below.
+  const after = reportAt ?? (prev && Date.parse(prev) > Date.parse(since) ? new Date(Date.parse(prev)).toISOString() : since);
   const rows = db
     .prepare(
       `SELECT ${cols} FROM news_facts WHERE ${base} AND model <> ?

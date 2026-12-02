@@ -213,6 +213,11 @@ every snapshot; the board shows v4.1 as "the model" when its rows exist.
   v4 though the SEC report listed none of them. Coaching changes are unchanged from v4 (still noisy: the fact
   date is when a show mentioned the change, not when it happened).
 - `npm run v4:check -- --v41` previews it.
+- No report (2026-12-01, Drew; applies to v4.1 and everything layered on it, v5 to v5.3, as a wrong-data fix): news counts
+  only from the team's previous kickoff on (or the 8-day lookback, whichever is later). Season-long statuses stated earlier
+  still count. Why: UCLA has no conference report in this feed; two outlets had Ty Dieffenbach out for USC, he played, and
+  those pre-USC reports still counted him out for Indiana (6 points, a fake 7-point Indiana edge on the Tuesday snapshot).
+  Rows already logged keep what they logged.
 
 ## Model v5 (`src/model/v5.ts`, `model_version = 'v5-fused'`, approved by Drew 2026-11-09)
 

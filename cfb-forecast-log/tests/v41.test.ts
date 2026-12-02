@@ -81,3 +81,24 @@ test('v4.1: a team with no official report uses corroborated news only', () => {
   fact(db, { team: 'Northwestern', player: 'Aidan Chiles', status: 'out', position: 'QB', as_of: '2026-11-05T12:00:00Z', channel: 'On3' });
   assert.deepEqual(byName(latestStatuses(db, v41, 'Northwestern', AT)), { 'Aidan Chiles': 'out' });
 });
+
+test('v4.1: with no report, news from before the team’s previous game does not carry into the next one', () => {
+  // UCLA, week 14: two outlets had Dieffenbach out for USC (Nov 28); he played; snapshot Dec 1 for Indiana.
+  const db = openDb(':memory:');
+  upsertGames(db, [
+    game({ game_id: 4, season: 2026, week: 13, home_team: 'USC', away_team: 'UCLA', kickoff_utc: '2026-11-28T20:30:00Z' }),
+    game({ game_id: 5, season: 2026, week: 14, home_team: 'UCLA', away_team: 'Indiana', kickoff_utc: '2026-12-06T01:00:00Z' }),
+  ]);
+  fact(db, { team: 'UCLA', player: 'Ty Dieffenbach', status: 'out', position: 'QB', as_of: '2026-11-25T12:00:00Z', channel: 'UCLA Wire' });
+  fact(db, { team: 'UCLA', player: 'Ty Dieffenbach', status: 'out', position: 'QB', as_of: '2026-11-26T12:00:00Z', channel: 'The Big Lead' });
+  fact(db, { team: 'UCLA', player: 'Nico Iamaleava', status: 'out', position: 'QB', scope: 'season', as_of: '2026-11-20T12:00:00Z', channel: 'ClutchPoints' });
+  fact(db, { team: 'UCLA', player: 'Nico Iamaleava', status: 'out', position: 'QB', scope: 'season', as_of: '2026-11-21T12:00:00Z', channel: 'SB Nation' });
+  const AT14 = '2026-12-01T13:00:00.000Z';
+  // Before USC kicked off the pre-game reports counted; after it they do not. Season-long statuses still do.
+  assert.equal(byName(latestStatuses(db, v41, 'UCLA', '2026-11-28T15:00:00.000Z'))['Ty Dieffenbach'], 'out');
+  assert.deepEqual(byName(latestStatuses(db, v41, 'UCLA', AT14)), { 'Nico Iamaleava': 'out' });
+  // Two outlets after the USC game bring him back.
+  fact(db, { team: 'UCLA', player: 'Ty Dieffenbach', status: 'doubtful', position: 'QB', as_of: '2026-11-30T12:00:00Z', channel: 'UCLA Wire' });
+  fact(db, { team: 'UCLA', player: 'Ty Dieffenbach', status: 'doubtful', position: 'QB', as_of: '2026-11-30T13:00:00Z', channel: 'The Big Lead' });
+  assert.equal(byName(latestStatuses(db, v41, 'UCLA', AT14))['Ty Dieffenbach'], 'doubtful');
+});
