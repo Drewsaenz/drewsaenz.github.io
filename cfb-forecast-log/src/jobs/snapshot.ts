@@ -9,8 +9,8 @@
  * Everything is validated first; rows are written in one transaction.
  * Idempotent via the partial UNIQUE index on (game_id, ticker, kind, model).
  */
-import { loadAliases, loadModelConfig } from '../config';
-import { openDb, loadRatings, upsertGames, upsertMarkets } from '../db';
+import { loadAliases, loadCfbdConfig, loadModelConfig } from '../config';
+import { keepOrientation, openDb, loadRatings, upsertGames, upsertMarkets } from '../db';
 import { log, runJob } from '../log';
 import { assertFitted, homeIndicator, predictV1, vegasProb } from '../model/v1';
 import { adjustForQb, loadModelV2Config, starterStatus, startersFromAttempts } from '../model/v2';
@@ -22,6 +22,7 @@ import { freshAdjustment } from '../model/v51';
 import { isM1Fitted, loadModelM1Config, predictM1 } from '../model/m1';
 import { weeksMissed } from '../model/v4';
 import { KalshiClient, mapMarketsToGames } from '../sources/kalshi';
+import { isFlippedLine, resolveFlippedLine } from '../sources/cfbd';
 import { SNAPSHOT_KINDS, type ForecastInsert, type SnapshotKind } from '../types';
 import { fbsGames } from '../season';
 import { seasonContext } from './context';
@@ -92,10 +93,11 @@ runJob(`snapshot:${kind}`, async () => {
   const now = new Date();
   // Pregame only: if CFBD is down, decide "anything kicking off soon?" from the last cached schedule
   // (up to 24 h old) instead of failing. A game that is due still needs CFBD's lines, so that run fails loud.
-  const { cfbd, season, week, games } = await seasonContext(now, kind === 'pregame' ? { staleScheduleHours: PREGAME_STALE_SCHEDULE_HOURS } : {});
+  const { cfbd, season, week, games: fetchedGames } = await seasonContext(now, kind === 'pregame' ? { staleScheduleHours: PREGAME_STALE_SCHEDULE_HOURS } : {});
   const aliases = loadAliases();
 
   const db = openDb();
+  const games = keepOrientation(db, fetchedGames);
   if (kind === 'report') {
     const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
     const rep = db.prepare(`SELECT MAX(as_of) AS at FROM news_facts WHERE model = 'availability-report' AND as_of >= ?`).get(since) as { at: string | null };
@@ -149,8 +151,25 @@ runJob(`snapshot:${kind}`, async () => {
 
   // Closing lines for every week that has a selected game (normally just one).
   const spreads = new Map<number, number | null>();
+  // The home team's Kalshi mid, used only to settle a line the books have flipped (isFlippedLine).
+  const homeMid = new Map<number, number>();
+  for (const m of selected) {
+    if (homeMid.has(m.game.game_id) || m.yes_bid === null || m.yes_ask === null || !(m.yes_ask > 0)) continue;
+    const mid = (m.yes_bid + m.yes_ask) / 200;
+    homeMid.set(m.game.game_id, m.yes_team === m.game.home_team ? mid : 1 - mid);
+  }
   for (const w of new Set(selected.map((m) => m.game.week))) {
-    for (const l of await cfbd.lines(season, w)) spreads.set(l.game_id, l.spread);
+    for (const raw of await cfbd.lines(season, w)) {
+      // Lines are written for CFBD's current home team; turn them to the orientation the game was stored with.
+      const g = games.find((x) => x.game_id === raw.game_id);
+      const flip = g !== undefined && raw.home_team === g.away_team;
+      const l = !flip ? raw : { ...raw, spread: raw.spread === null ? null : -raw.spread, books: raw.books.map((b) => ({ ...b, spread: -b.spread })) };
+      if (isFlippedLine(l.books)) {
+        const fixed = resolveFlippedLine(l.books, loadCfbdConfig().line_provider_priority, homeMid.get(l.game_id) ?? null);
+        log.warn(`game ${l.game_id}: books disagree on the favorite (${l.books.map((b) => `${b.provider} ${b.spread}`).join(', ')}); using ${fixed ?? 'no line'} (agrees with Kalshi)`);
+        spreads.set(l.game_id, fixed);
+      } else spreads.set(l.game_id, l.spread);
+    }
   }
 
   // v2 inputs: each team's starting QB (season pass-attempt leader). Fetched

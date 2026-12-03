@@ -21,6 +21,20 @@ export function openDb(file?: string): Db {
   return db;
 }
 
+/**
+ * CFBD can swap home and away on a game after rows are logged (2026-12-03: the neutral-site Big Ten title
+ * game went from UCLA-home to Indiana-home). Spreads and margins are stored home-perspective, so a stored
+ * game keeps the orientation it was first written with: an incoming swap is turned back, points included.
+ */
+export function keepOrientation(db: Db, games: GameRow[]): GameRow[] {
+  const get = db.prepare(`SELECT home_team, away_team FROM games WHERE game_id = ?`);
+  return games.map((g) => {
+    const old = get.get(g.game_id) as { home_team: string; away_team: string } | undefined;
+    if (!old || old.home_team !== g.away_team || old.away_team !== g.home_team) return g;
+    return { ...g, home_team: g.away_team, away_team: g.home_team, home_points: g.away_points, away_points: g.home_points };
+  });
+}
+
 export function upsertGames(db: Db, games: GameRow[]): void {
   const stmt = db.prepare(`
     INSERT INTO games (game_id, season, week, kickoff_utc, home_team, away_team, neutral_site, home_points, away_points, completed)
@@ -29,7 +43,7 @@ export function upsertGames(db: Db, games: GameRow[]): void {
       season = excluded.season, week = excluded.week, kickoff_utc = excluded.kickoff_utc,
       home_team = excluded.home_team, away_team = excluded.away_team, neutral_site = excluded.neutral_site,
       home_points = excluded.home_points, away_points = excluded.away_points, completed = excluded.completed`);
-  for (const g of games) stmt.run(g);
+  for (const g of keepOrientation(db, games)) stmt.run(g);
 }
 
 export function upsertMarkets(db: Db, markets: MarketRow[]): void {

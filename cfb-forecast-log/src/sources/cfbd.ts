@@ -61,11 +61,15 @@ const CfbdPlayerStats = z.array(z.object({ player: z.string(), team: z.string(),
 
 export interface GameLines {
   game_id: number;
+  /** CFBD's home team for these lines; the spreads below are from its perspective. */
+  home_team: string;
   /** Home-perspective spread from the preferred provider, or null if no book posted one. */
   spread: number | null;
   /** That book's over/under, or null. */
   total: number | null;
   provider: string | null;
+  /** Every book's posted spread, home perspective, for the flipped-line check (`resolveFlippedLine`). */
+  books: { provider: string; spread: number }[];
 }
 
 /** SP+ offense and defense, in points a game against an average opponent. */
@@ -179,7 +183,8 @@ export class CfbdClient {
     const raw = await this.get('/lines', params, CfbdLines, ttl, week === undefined ? 'slow' : false);
     return raw.map((g) => {
       const pick = pickLine(g.lines, this.cfg.line_provider_priority);
-      return { game_id: g.id, spread: pick?.spread ?? null, total: pick?.overUnder ?? null, provider: pick?.provider ?? null };
+      const books = g.lines.filter((l) => typeof l.spread === 'number' && Number.isFinite(l.spread)).map((l) => ({ provider: l.provider, spread: l.spread as number }));
+      return { game_id: g.id, home_team: g.homeTeam, spread: pick?.spread ?? null, total: pick?.overUnder ?? null, provider: pick?.provider ?? null, books };
     });
   }
 
@@ -266,6 +271,29 @@ function toMap(pairs: [string, number][]): TeamRatings {
  * posted spread, else the first line with a spread. CFBD does not expose a
  * per-line "updated" timestamp, so priority order stands in for recency.
  */
+/**
+ * Books that disagree on the favorite by at least this many points are not a market disagreement:
+ * one of them is still written for the old home team. 2026-12-03: CFBD made Indiana the home team
+ * of the neutral-site Big Ten title game; DraftKings showed -14, Bovada still +14 (written for UCLA at
+ * home), and Bovada is ahead in the priority list, so the report snapshot logged Indiana as a 14-point dog.
+ */
+export const FLIPPED_LINE_GAP = 6;
+
+export function isFlippedLine(books: { provider?: string; spread: number }[]): boolean {
+  const s = books.map((b) => b.spread);
+  return s.some((x) => x < 0) && s.some((x) => x > 0) && Math.max(...s) - Math.min(...s) >= FLIPPED_LINE_GAP;
+}
+
+/**
+ * For a flipped line, keep the books whose favorite matches the Kalshi market (`homeProb` = the home
+ * team's mid) and pick among them by priority. No market quote, or a market at 50/50: no line (null).
+ */
+export function resolveFlippedLine(books: { provider: string; spread: number }[], priority: string[], homeProb: number | null): number | null {
+  if (homeProb === null || homeProb === 0.5) return null;
+  const agree = books.filter((b) => (homeProb > 0.5 ? b.spread < 0 : b.spread > 0));
+  return pickLine(agree, priority)?.spread ?? null;
+}
+
 export function pickLine<T extends { provider: string; spread?: number | null }>(lines: T[], priority: string[]): T | null {
   const withSpread = lines.filter((l) => typeof l.spread === 'number' && Number.isFinite(l.spread));
   for (const p of priority) {

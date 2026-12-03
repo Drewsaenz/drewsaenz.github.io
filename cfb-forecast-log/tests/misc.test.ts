@@ -85,3 +85,16 @@ test('currentWeek ignores lower-division games and long-postponed replays', () =
   assert.equal(currentWeek(games, new Date('2026-11-08T05:00:00Z')), 11);
   assert.equal(currentWeek(games, new Date('2026-11-12T00:00:00Z')), 11); // not dragged back to week 3
 });
+
+test('a line the books have flipped is settled by the Kalshi favorite', async () => {
+  const { isFlippedLine, resolveFlippedLine } = await import('../src/sources/cfbd');
+  // 2026-12-03 Big Ten title game, CFBD home = Indiana: Bovada still had UCLA-at-home +14.
+  const books = [{ provider: 'Bovada', spread: 14 }, { provider: 'DraftKings', spread: -14 }];
+  assert.equal(isFlippedLine(books), true);
+  assert.equal(resolveFlippedLine(books, ['consensus', 'Bovada', 'DraftKings'], 0.855), -14);
+  assert.equal(resolveFlippedLine(books, ['consensus', 'Bovada', 'DraftKings'], 0.145), 14);
+  assert.equal(resolveFlippedLine(books, ['Bovada'], null), null); // no market: no line
+  // An honest pick'em disagreement is not a flip.
+  assert.equal(isFlippedLine([{ provider: 'a', spread: -1.5 }, { provider: 'b', spread: 1 }]), false);
+  assert.equal(isFlippedLine([{ provider: 'a', spread: -8 }, { provider: 'b', spread: -8.5 }]), false);
+});

@@ -388,6 +388,13 @@ Reliability notes (2026-11-12):
   game, Army-Navy, so the Dec 4-5 markets failed every pregame run from 10:30 AM
   CT and 49 week 13 games got no pregame row. Missed pregame rows are not
   backfilled; those games keep their Tuesday and Friday rows.)
+- Home/away swaps (2026-12-03): CFBD moved the neutral-site Big Ten title game from UCLA-home to Indiana-home
+  after the Tuesday snapshot. Bovada's line stayed written for UCLA-home (+14) while DraftKings flipped (-14), and
+  Bovada wins the provider priority, so the Wednesday `report` rows logged Indiana as a 14-point underdog (board:
+  "UCLA +65"). Now a stored game keeps its first orientation (`keepOrientation` in `src/db.ts`, points swapped
+  too), lines are turned to it, and when books disagree on the favorite by 6+ points the snapshot keeps the book
+  that agrees with the Kalshi favorite and warns (`isFlippedLine` / `resolveFlippedLine` in `src/sources/cfbd.ts`).
+  The game row was turned back to UCLA-home by hand (backup `data/forecasts.backup-2026-12-03.db`).
 - The tracker warns when `news:extract` or `news:availability` fails three times
   in a row, and when any other job's latest run failed.
 
