@@ -1,0 +1,42 @@
+{
+  "_note": "Copy to config/monitor.json (gitignored) and edit. Everything here is a public example, not a real client watchlist. Feed URLs were not reachable from the machine this was written on: check each with `npm run collect:rss -- --dry`.",
+  "watchlists": [
+    {
+      "id": "tx-property-tax",
+      "name": "Texas Legislature: property tax",
+      "kind": "issue",
+      "context": "Bills, votes, statements and outside spending on property tax relief and appraisal caps in the Texas Legislature. Ignore unrelated news about the same officials.",
+      "entities": [
+        { "name": "Dan Patrick", "type": "official", "aliases": ["Lt. Gov. Patrick", "Lieutenant Governor Patrick"] },
+        { "name": "Greg Abbott", "type": "official", "aliases": ["Gov. Abbott", "Governor Abbott"] },
+        { "name": "Texas House", "type": "organization", "aliases": ["House Ways and Means"] }
+      ],
+      "terms": ["property tax", "homestead exemption", "appraisal cap"],
+      "collections": ["texas politics"]
+    },
+    {
+      "id": "ky-gov-2027",
+      "name": "Kentucky governor 2027",
+      "kind": "race",
+      "context": "Who is running, endorsements, fundraising, polls and ads in the 2027 Kentucky governor's race.",
+      "entities": [],
+      "terms": ["Kentucky governor", "governor's race", "gubernatorial"],
+      "collections": ["kentucky politics"]
+    }
+  ],
+  "feeds": [
+    { "name": "Politico Politics", "url": "https://rss.politico.com/politics-news.xml", "collection": "national politics" },
+    { "name": "The Hill", "url": "https://thehill.com/homenews/feed/", "collection": "national politics" },
+    { "name": "Google News: Texas property tax", "url": "https://news.google.com/rss/search?q=%22property+tax%22+Texas+Legislature&hl=en-US&gl=US&ceid=US:en", "collection": "texas politics", "fetchPages": false },
+    { "name": "Kentucky Lantern", "url": "https://kentuckylantern.com/feed/", "collection": "kentucky politics" }
+  ],
+  "x": {
+    "queries": [
+      { "name": "TX property tax", "query": "(\"property tax\" OR \"homestead exemption\") (txlege OR Texas) lang:en -is:retweet", "collection": "texas politics" }
+    ],
+    "maxResults": 50
+  },
+  "maxAgeDays": 3,
+  "minChars": 600,
+  "userAgent": "issue-monitor (media monitoring; replace with a contact address)"
+}

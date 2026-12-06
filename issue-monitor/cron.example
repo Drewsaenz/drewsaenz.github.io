@@ -1,0 +1,6 @@
+# issue-monitor. Append to the crontab, do not replace it (other projects' jobs live there too):
+#   (crontab -l; grep -v '^#' /path/to/issue-monitor/cron.example) | crontab -
+# Replace /path/to/issue-monitor. cron cannot see shell variables: keys go in .env.
+7 * * * *    cd /path/to/issue-monitor && npm run -s collect:rss >> data/jobs.log 2>&1
+37 5 * * *   cd /path/to/issue-monitor && npm run -s facts:extract >> data/jobs.log 2>&1
+52 5 * * *   cd /path/to/issue-monitor && npm run -s digest -- --since 24h >> data/jobs.log 2>&1

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Statehouse Blog</title>
+  <entry>
+    <id>tag:example.test,2026:post-77</id>
+    <title>Patrick &amp; Abbott split on appraisal cap</title>
+    <link rel="alternate" href="https://example.test/post-77"/>
+    <published>2026-12-05T12:00:00+00:00</published>
+    <author><name>Sam Ortiz</name></author>
+    <content type="html">&lt;p&gt;The two leaders disagree on the appraisal cap.&lt;/p&gt;</content>
+  </entry>
+</feed>
