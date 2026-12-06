@@ -1,9 +1,0 @@
-node_modules/
-data/
-reports/
-# Watchlists name clients, races and people being tracked. This repository is public: only the example is committed.
-config/monitor.json
-.env
-.env.*
-!.env.example
-*.log
