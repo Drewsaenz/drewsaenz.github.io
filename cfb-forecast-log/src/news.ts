@@ -21,7 +21,8 @@ import { sameName } from './model/v2';
 import { factPositionOf, fullName, rosterMatch, type RosterIndex } from './players';
 import { resolveTeam } from './teams';
 
-export const NEWS_MODEL = 'claude-opus-5-5';
+// Haiku, as the hourly cron runs it. A bare manual run on Opus spent a fresh top-up in minutes (2026-12-07).
+export const NEWS_MODEL = 'claude-haiku-5-5';
 
 // ------------------------------------------------------------ transcript parsing
 
