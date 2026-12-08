@@ -18,7 +18,7 @@ npm run fit              # one-time: fits config/model-v1.json on 2021-2025 (~90
 | Command                    | When                 |
 |----------------------------|----------------------|
 | `npm run ratings`          | Tue 06:00            |
-| `npm run snapshot:tuesday` | Tue 07:00            |
+| `npm run snapshot:tuesday` | Tue 07:00 (retry 12:30) |
 | `npm run snapshot:pregame` | every 30 min, every day |
 | `npm run resolve`          | Sun 06:00, Mon 06:00 |
 | `npm run report`           | Mon 06:30            |

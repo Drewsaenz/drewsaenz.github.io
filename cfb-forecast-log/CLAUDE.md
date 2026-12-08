@@ -445,7 +445,7 @@ Logged like any other week, with every model as it is. No model, weight or windo
 | Job        | When (America/Chicago)          | Does |
 |------------|----------------------------------|------|
 | `ratings`  | Tue 06:00, re-pulled Tue 12:00 and Wed 06:00 | Pull SP+, Elo, FPI from CFBD; scrape FEI (same-day reruns read the cached page); upsert `ratings`. The re-pulls catch sources that post late (2026-11-24: SP+ had not updated by Tuesday's snapshot) and feed the report, Friday and pregame snapshots; Tuesday rows keep what they logged |
-| `snapshot:tuesday` | Tue 07:00                | Pull games + lines + Kalshi markets for the week; write one `forecasts` row per market, `snapshot_kind='tuesday'` |
+| `snapshot:tuesday` | Tue 07:00, retry Tue 12:30 | Pull games + lines + Kalshi markets for the week; write one `forecasts` row per market, `snapshot_kind='tuesday'` |
 | `snapshot:friday`  | Fri 19:40                | Same markets as Tuesday that have not kicked off, `snapshot_kind='friday'` |
 | `snapshot:pregame` | every 30 min, every day  | For games kicking off in the next 90 min with no `pregame` row yet, write a `pregame` row |
 | `resolve`  | Sun 06:00 and Mon 06:00          | Pull completed games; fill `outcome` + `resolved_at` on all pending rows. Rows that can't be graded fairly (game cancelled, moved to another week, dropped by CFBD, or a pregame row whose kickoff later moved) go to `forecast_voids` instead (rules in `src/grading.ts`) |
@@ -492,7 +492,8 @@ duplicate rows (enforce with a UNIQUE index on
 Snapshot guards (2026-12-08, audit items 11 to 13; times in `src/schedule.ts`, America/Chicago):
 - **Windows.** `tuesday` is written only Tuesday 07:00 to 13:00, `report` Wednesday 19:30 to 23:00, `friday` Friday
   19:30 to 23:00. Cron fires at the start; the rest is room for one rerun after a failure (Tuesday's reaches past the
-  12:00 ratings re-pull). Outside its window the run is refused before anything is fetched: exit 2, nothing written,
+  12:00 ratings re-pull, and cron retries `snapshot:tuesday` at 12:30: a no-op when the 07:00 run wrote, since a game
+  with Tuesday rows gets no more). Outside its window the run is refused before anything is fetched: exit 2, nothing written,
   not recorded as a failed job. `npm run snapshot:<kind> -- --force` prices that kind's games anyway and stores the
   rows as `manual` (job name `snapshot:manual`), so they are never scored. Weeks 9 and 12 have Tuesday rows written by
   hand at 1:34 and 1:48 PM; they stay as logged.
