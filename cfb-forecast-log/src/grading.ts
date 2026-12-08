@@ -13,6 +13,15 @@ export const MAX_PREGAME_LEAD_HOURS = 3;
 
 const DAY = 86_400_000;
 
+/**
+ * True when a scheduled snapshot taken at `now` would be voided for this kickoff (more than MAX_LEAD_DAYS out).
+ * The snapshot job leaves such a game for a later run instead of logging a row that resolve would throw away:
+ * the week before a bowl week with nothing sooner, and the Tuesday before week 1's Labor Day games.
+ */
+export function tooEarlyFor(kickoffUtc: string, now: Date): boolean {
+  return Date.parse(kickoffUtc) - now.getTime() > MAX_LEAD_DAYS * DAY;
+}
+
 export interface PendingForecast {
   id: number;
   game_id: number;

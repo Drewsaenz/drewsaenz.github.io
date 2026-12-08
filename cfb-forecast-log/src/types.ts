@@ -17,6 +17,8 @@ export interface GameRow {
   completed: 0 | 1;
   /** False when CFBD says neither side is an FBS team. Set by the live schedule fetch only; never stored. */
   fbs?: boolean;
+  /** True for a bowl or playoff game (CFBD's postseason feed). Its `week` is this project's own number, see `withPostseasonWeeks`. Never stored. */
+  postseason?: boolean;
 }
 
 export interface MarketRow {

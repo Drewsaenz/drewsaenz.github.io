@@ -67,6 +67,8 @@ export type FeiConfig = z.infer<typeof FeiConfigSchema>;
 export const CfbdConfigSchema = z.object({
   base_url: z.string().url(),
   season_type: z.string(),
+  /** CFBD's name for the bowl and playoff feed. When set, the live schedule and lines include it (fits stay regular-season only). */
+  postseason_type: z.string().optional(),
   use_fpi: z.boolean().default(true),
   line_provider_priority: z.array(z.string()),
   cache_ttl_hours: z.object({

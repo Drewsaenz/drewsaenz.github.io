@@ -409,6 +409,36 @@ any other kind. Note the v5 fade is unchanged: about 20 hours before a Saturday 
 roughly 0.25 to 0.35, so v5.x moves a little here; v4.x (no fade) and the Friday-to-pregame Kalshi move are the
 cleaner read on whether Friday news is priced. One run per week: reruns are no-ops via the unique index.
 
+### Bowls and the playoff (approved by Drew 2026-12-07)
+
+Logged like any other week, with every model as it is. No model, weight or window was changed for them.
+
+- `postseason_type` in `config/cfbd.json`: the live schedule (`cfbd.games`) is the regular season plus CFBD's postseason
+  feed, a second call. Without the key nothing changes. The fit scripts (`historical`) stay regular season only.
+- CFBD files every bowl and playoff game under "postseason week 1". They get this project's own week numbers
+  (`withPostseasonWeeks` in `src/season.ts`): weeks run Tuesday 10:00 UTC to the next, counted on from the regular season's
+  last FBS game. 2026: week 16 is Dec 15 to 21, week 17 Dec 22 to 28, week 18 Dec 29 to Jan 4, and so on through the title
+  game. A postseason game played before that first Tuesday shares week 15. Ratings, lines, the week pointer and the `games`
+  table all use these numbers; the `postseason` flag on a game row is set by the fetch and never stored.
+- `cfbd.lines(season, week)` adds the postseason feed's lines for that week's bowls (one more call).
+- `ratings`: Elo is asked for by week through the first bowl week, then as "latest" (CFBD's Elo weeks stop with the regular season).
+- Scheduled snapshots (`tuesday`, `report`, `friday`) leave a game more than 8 days out for a later run (`tooEarlyFor`, the
+  same bound resolve voids at). A Tuesday whose next game is two weeks off logs nothing and the next Tuesday logs it. This
+  also settles audit item 14: week 1's Labor Day games are logged on the second Tuesday instead of being logged early and voided.
+- QB weeks missed (`loadV4Inputs`): in a bowl week the newest "week" is every pass thrown in the postseason so far, then the
+  regular season's last three weeks. A bowl team's previous game is found however long ago it was.
+- `snapshot:pregame` runs every 30 minutes every day (the live crontab already did; `cron.example`, `src/scheduler.ts` and
+  the tracker now say so, and the tracker counts a game missed on any day of the week).
+- `report` still needs an SEC availability report from the last 24 hours, so it will usually write nothing in December.
+- FCS playoff games and the Celebration Bowl map to their Kalshi markets and are skipped: no ratings.
+- `npm run export` now includes the team's bowl or playoff game.
+- Known weak spots, left alone: the injury layer was built for a weekly rhythm. News older than 8 days at a snapshot counts
+  only when stated season-long, so an opt-out or portal entry announced three weeks before a bowl can drop out; first-half
+  suspensions are stored as "out"; `resolve` runs Sunday and Monday, so a Tuesday bowl is graded five days later. Bowl rows
+  are scored with everything else; the report has no separate postseason table.
+- Dry check on a copy of the database (2026-12-07): all 92 open Kalshi markets mapped, 82 priced (Army-Navy and 40 bowl and
+  first-round games, a line on every one), 10 FCS markets skipped.
+
 ## Jobs (`npm run <name>`)
 
 | Job        | When (America/Chicago)          | Does |
@@ -416,7 +446,7 @@ cleaner read on whether Friday news is priced. One run per week: reruns are no-o
 | `ratings`  | Tue 06:00, re-pulled Tue 12:00 and Wed 06:00 | Pull SP+, Elo, FPI from CFBD; scrape FEI (same-day reruns read the cached page); upsert `ratings`. The re-pulls catch sources that post late (2026-11-24: SP+ had not updated by Tuesday's snapshot) and feed the report, Friday and pregame snapshots; Tuesday rows keep what they logged |
 | `snapshot:tuesday` | Tue 07:00                | Pull games + lines + Kalshi markets for the week; write one `forecasts` row per market, `snapshot_kind='tuesday'` |
 | `snapshot:friday`  | Fri 19:40                | Same markets as Tuesday that have not kicked off, `snapshot_kind='friday'` |
-| `snapshot:pregame` | every 30 min Thu–Sat     | For games kicking off in the next 90 min with no `pregame` row yet, write a `pregame` row |
+| `snapshot:pregame` | every 30 min, every day  | For games kicking off in the next 90 min with no `pregame` row yet, write a `pregame` row |
 | `resolve`  | Sun 06:00 and Mon 06:00          | Pull completed games; fill `outcome` + `resolved_at` on all pending rows. Rows that can't be graded fairly (game cancelled, moved to another week, dropped by CFBD, or a pregame row whose kickoff later moved) go to `forecast_voids` instead (rules in `src/grading.ts`) |
 | `report`   | Mon 06:30                        | Score everything resolved; write `reports/YYYY-WW.md` |
 

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { loadCfbdConfig, type CfbdConfig } from '../config';
 import { log } from '../log';
 import { CACHE_DIR } from '../paths';
+import { lastRegularWeek, withPostseasonWeeks } from '../season';
 import type { GameRow } from '../types';
 import { getJson } from '../util/http';
 
@@ -155,10 +156,27 @@ export class CfbdClient {
     return parsed;
   }
 
-  /** Whole-season regular-season schedule (one call; cached). */
+  /**
+   * Whole-season schedule (cached): the regular season, plus bowls and the playoff when
+   * `postseason_type` is configured (a second call). Postseason games carry this project's own
+   * week numbers (`withPostseasonWeeks`). `historical` (the fit scripts) is regular season only.
+   */
   async games(season: number, opts: { historical?: boolean; staleMaxHours?: number } = {}): Promise<GameRow[]> {
+    const regular = await this.schedule(season, this.cfg.season_type, opts);
+    if (opts.historical || !this.cfg.postseason_type) return regular;
+    return [...regular, ...withPostseasonWeeks(regular, await this.schedule(season, this.cfg.postseason_type, opts))];
+  }
+
+  /** The regular season's last week (highest week of a regular-season game with an FBS team). */
+  async lastRegularWeek(season: number): Promise<number> {
+    const last = lastRegularWeek(await this.schedule(season, this.cfg.season_type, {}));
+    if (last === null) throw new Error(`CFBD returned no regular-season games for ${season}`);
+    return last;
+  }
+
+  private async schedule(season: number, seasonType: string, opts: { historical?: boolean; staleMaxHours?: number }): Promise<GameRow[]> {
     const ttl = opts.historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.games;
-    const raw = await this.get('/games', { year: season, seasonType: this.cfg.season_type }, CfbdGames, ttl, 'slow', opts.staleMaxHours ?? 0);
+    const raw = await this.get('/games', { year: season, seasonType }, CfbdGames, ttl, 'slow', opts.staleMaxHours ?? 0);
     return raw.map((g) => ({
       game_id: g.id,
       season: g.season,
@@ -175,12 +193,23 @@ export class CfbdClient {
     }));
   }
 
-  /** Lines for one week, or the whole season when `week` is omitted (one call; used by the v3 backtest). */
+  /**
+   * Lines for one week, or the whole regular season when `week` is omitted (one call; used by the v3 backtest).
+   * For a week that holds bowl or playoff games, their lines come from the postseason feed (one more call,
+   * which returns every postseason game; only that week's are kept).
+   */
   async lines(season: number, week?: number, historical = false): Promise<GameLines[]> {
     const params: Record<string, string | number> = { year: season, seasonType: this.cfg.season_type };
     if (week !== undefined) params.week = week;
     const ttl = historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.lines;
     const raw = await this.get('/lines', params, CfbdLines, ttl, week === undefined ? 'slow' : false);
+    if (week !== undefined && !historical && this.cfg.postseason_type) {
+      const ids = new Set((await this.games(season)).filter((g) => g.postseason && g.week === week).map((g) => g.game_id));
+      if (ids.size > 0) {
+        const post = await this.get('/lines', { year: season, seasonType: this.cfg.postseason_type }, CfbdLines, ttl, 'slow');
+        raw.push(...post.filter((g) => ids.has(g.id)));
+      }
+    }
     return raw.map((g) => {
       const pick = pickLine(g.lines, this.cfg.line_provider_priority);
       const books = g.lines.filter((l) => typeof l.spread === 'number' && Number.isFinite(l.spread)).map((l) => ({ provider: l.provider, spread: l.spread as number }));
@@ -234,8 +263,9 @@ export class CfbdClient {
    * Season player stats for one category (rushing, receiving, defensive, passing),
    * optionally limited to a week range. One call for every team; cached like ratings.
    */
-  async playerStats(season: number, category: string, weeks?: { start: number; end: number }): Promise<{ player: string; team: string; position: string | null; statType: string; stat: number }[]> {
-    const params: Record<string, string | number> = { year: season, category, seasonType: this.cfg.season_type };
+  async playerStats(season: number, category: string, weeks?: { start: number; end: number }, postseason = false): Promise<{ player: string; team: string; position: string | null; statType: string; stat: number }[]> {
+    if (postseason && !this.cfg.postseason_type) return [];
+    const params: Record<string, string | number> = { year: season, category, seasonType: postseason ? this.cfg.postseason_type! : this.cfg.season_type };
     if (weeks) {
       params.startWeek = weeks.start;
       params.endWeek = weeks.end;

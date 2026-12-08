@@ -31,7 +31,9 @@ test('the pregame schedule check may use a cached schedule up to the age it allo
   const client = new CfbdClient('k', cfg, dir);
   const url = `${cfg.base_url}/games?seasonType=regular&year=2026`;
   const g = { id: 1, season: 2026, week: 13, seasonType: 'regular', startDate: '2026-11-28T20:00:00.000Z', homeTeam: 'Texas A&M', awayTeam: 'Texas', neutralSite: false, completed: false, homePoints: null, awayPoints: null };
+  const postUrl = `${cfg.base_url}/games?seasonType=postseason&year=2026`; // bowls ride along with the schedule
   seed(dir, url, [g], 3);
+  seed(dir, postUrl, [], 3);
   const games = await client.games(2026, { staleMaxHours: 24 });
   assert.deepEqual(games.map((x) => x.game_id), [1]);
   seed(dir, url, [g], 30);

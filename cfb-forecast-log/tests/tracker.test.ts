@@ -44,18 +44,19 @@ test('parseJobLog keeps the latest success and failure per job and ignores noise
   assert.equal(runs.find((r) => r.job === 'report')!.lastDone, null);
 });
 
-test('Thursday night: pregame in progress, Tuesday game not counted as missed', () => {
+test('Thursday night: pregame in progress; the check runs every day, so an uncaptured Tuesday game is a miss', () => {
   const s = collectState(seed(), new Date('2026-10-30T03:10:00Z'), LOG, null); // Thu 10:10pm CT
   assert.equal(s.week, 9);
   assert.deepEqual(s.stages.map((x) => x.status), ['done', 'done', 'active', 'pending', 'pending']);
-  assert.match(s.stages[2].detail, /2 of 4 games captured · 2 to go · 1 Tue\/Wed not tracked/);
-  assert.match(s.headline, /Pregame checks running: 2 of 4/);
-  assert.deepEqual(s.warnings, []);
+  assert.match(s.stages[2].detail, /2 of 5 games captured · 1 missed · 2 to go/);
+  assert.match(s.headline, /Pregame checks running: 2 of 5/);
+  assert.equal(s.warnings.length, 1);
+  assert.match(s.warnings[0], /1 game\(s\) kicked off without a pregame snapshot/);
 });
 
 test('Saturday with stale pregame runs and a missed game raises warnings', () => {
   const s = collectState(seed(), new Date('2026-10-31T17:00:00Z'), LOG, null); // Sat noon CT; game 4 kicked off uncaptured
-  assert.match(s.stages[2].detail, /1 missed/);
+  assert.match(s.stages[2].detail, /2 missed/); // the Saturday game, and Tuesday's (the check runs every day)
   assert.ok(s.warnings.some((w) => /without a pregame snapshot/.test(w)));
   assert.ok(s.warnings.some((w) => /last ran \d+ minutes ago/.test(w)));
 });

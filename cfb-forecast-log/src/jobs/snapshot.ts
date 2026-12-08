@@ -4,7 +4,7 @@
  *   report  : Wed evening, after the SEC's initial availability report is ingested —
  *             the same markets again, to measure whether Kalshi lags official news.
  *             Skips (writes nothing) unless a report was stored in the last 24 h.
- *   pregame : every 30 min Thu-Sat — rows for games kicking off within 90 min.
+ *   pregame : every 30 min, every day — rows for games kicking off within 90 min.
  *   manual  : ad hoc; rows are excluded from scoring and may repeat.
  * Everything is validated first; rows are written in one transaction.
  * Idempotent via the partial UNIQUE index on (game_id, ticker, kind, model).
@@ -24,6 +24,7 @@ import { weeksMissed } from '../model/v4';
 import { KalshiClient, mapMarketsToGames } from '../sources/kalshi';
 import { isFlippedLine, resolveFlippedLine } from '../sources/cfbd';
 import { SNAPSHOT_KINDS, type ForecastInsert, type SnapshotKind } from '../types';
+import { MAX_LEAD_DAYS, tooEarlyFor } from '../grading';
 import { fbsGames } from '../season';
 import { seasonContext } from './context';
 import { saveStarters } from '../news';
@@ -116,7 +117,7 @@ runJob(`snapshot:${kind}`, async () => {
     }
     log.info(`latest official availability report posted ${rep.at}`);
   }
-  // Pregame runs every 30 min Thu-Sat. When nothing kicks off in the window there is
+  // Pregame runs every 30 min. When nothing kicks off in the window there is
   // nothing to snapshot; after Saturday's last kickoff the season week rolls over to one
   // whose ratings are not pulled until Tuesday, so checking first avoids a false failure.
   if (kind === 'pregame') {
@@ -147,11 +148,15 @@ runJob(`snapshot:${kind}`, async () => {
   const selected = mapped.filter(({ game }) => {
     const kick = Date.parse(game.kickoff_utc);
     if (kick <= now.getTime()) return false;
-    if (kind === 'tuesday' || kind === 'report' || kind === 'friday') return game.week === week;
+    if (kind === 'tuesday' || kind === 'report' || kind === 'friday') return game.week === week && !tooEarlyFor(game.kickoff_utc, now);
     if (kind === 'pregame') return kick - now.getTime() <= PREGAME_WINDOW_MS;
     return true;
   });
   log.info(`${selected.length} market(s) selected for kind=${kind}`);
+  if (kind === 'tuesday' || kind === 'report' || kind === 'friday') {
+    const early = new Set(mapped.filter(({ game }) => game.week === week && tooEarlyFor(game.kickoff_utc, now)).map(({ game }) => game.game_id));
+    if (early.size > 0) log.info(`${early.size} game(s) of week ${week} kick off more than ${MAX_LEAD_DAYS} days out; left for a later snapshot`);
+  }
   if (ratings.size === 0) {
     if (selected.length > 0) throw noRatings();
     log.info('no ratings for this week yet and nothing to snapshot');
