@@ -397,6 +397,13 @@ Reliability notes (2026-11-12):
   The game row was turned back to UCLA-home by hand (backup `data/forecasts.backup-2026-12-03.db`).
 - The tracker warns when `news:extract` or `news:availability` fails three times
   in a row, and when any other job's latest run failed.
+- Audit 2026-12-07 (`AUDIT-2026-12-07.md` lists what was fixed and what is still open, including model-logic
+  findings that need Drew's decision). Fixed that day: a Kalshi market for a real team with no CFBD game within 4
+  days of the market date is skipped with a warning (the Celebration Bowl sits inside Army-Navy week and would have
+  failed its snapshots; only with the week bound, so a market a day or two off a real game still fails); roster
+  rule 5 in `src/players.ts` (first name equal + last-name consonant skeleton within one edit + one candidate + no
+  position conflict: "Trevor Guzby" is Trevor Goosby); the board and the picks line lookup leave out voided rows;
+  `news:extract` defaults to Haiku (`NEWS_MODEL`), as the cron runs it.
 
 Every job is idempotent: re-running it in the same window must not create
 duplicate rows (enforce with a UNIQUE index on
