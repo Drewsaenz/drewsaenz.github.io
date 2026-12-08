@@ -27,6 +27,7 @@ trading permission. Do not add order placement, even behind a flag.
 2. **Fixed snapshot times.** Forecasts are recorded only at the scheduled
    snapshot times (see Jobs). An ad-hoc run writes a row with
    `snapshot_kind = 'manual'` and manual rows are excluded from scoring.
+   The snapshot job enforces this: see "Snapshot guards" under Jobs.
 3. **Model versions are immutable.** Changing weights, inputs, or the fit =
    new `model_version` string. Old rows keep their version.
 4. **Be polite to sources.** FEI is scraped at most once per day, cached to
@@ -487,6 +488,23 @@ Reliability notes (2026-11-12):
 Every job is idempotent: re-running it in the same window must not create
 duplicate rows (enforce with a UNIQUE index on
 `(game_id, ticker, snapshot_kind, model_version)` for non-manual kinds).
+
+Snapshot guards (2026-12-08, audit items 11 to 13; times in `src/schedule.ts`, America/Chicago):
+- **Windows.** `tuesday` is written only Tuesday 07:00 to 13:00, `report` Wednesday 19:30 to 23:00, `friday` Friday
+  19:30 to 23:00. Cron fires at the start; the rest is room for one rerun after a failure (Tuesday's reaches past the
+  12:00 ratings re-pull). Outside its window the run is refused before anything is fetched: exit 2, nothing written,
+  not recorded as a failed job. `npm run snapshot:<kind> -- --force` prices that kind's games anyway and stores the
+  rows as `manual` (job name `snapshot:manual`), so they are never scored. Weeks 9 and 12 have Tuesday rows written by
+  hand at 1:34 and 1:48 PM; they stay as logged.
+- **Ratings from this week's pull.** `tuesday`, `report` and `friday` write nothing when the week's ratings were last
+  pulled before this week's Tuesday 06:00 pull (week 13: that pull failed and the snapshot priced 69 games on a
+  Saturday-night preview's ratings). Fix: `npm run ratings`, then the snapshot again inside its window. `pregame`
+  logs on them with a warning, because a pregame row cannot be retaken; so do manual rows. A missed re-pull (Tue
+  12:00, Wed 06:00) is a warning for every kind. A pull counts as due 30 minutes after its scheduled time.
+- **One snapshot per game and kind.** A game that already has a row of a non-manual kind gets no more rows of that
+  kind, whatever the model or ticker. The unique index only stops the same model twice, so a rerun used to add rows
+  for a model added since at the rerun's time and prices (one game: App State-Georgia State, week 10 pregame, v4.1
+  rows 30 minutes after the rest). A new model's first rows of a kind come at the next snapshot of that kind.
 
 ### `export` (on demand; Drew's season book runs it)
 

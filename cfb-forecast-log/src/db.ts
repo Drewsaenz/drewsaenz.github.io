@@ -85,6 +85,19 @@ export function loadRatings(db: Db, season: number, week: number): Map<string, M
   return out;
 }
 
+/** When the least recently pulled source of a ratings week was last pulled; null when the week has no ratings. */
+export function ratingsFetchedAt(db: Db, season: number, week: number): string | null {
+  const row = db
+    .prepare('SELECT MIN(at) AS at FROM (SELECT MAX(fetched_at) AS at FROM ratings WHERE season = ? AND week = ? GROUP BY source)')
+    .get(season, week) as { at: string | null };
+  return row.at;
+}
+
+/** Games that already have a forecast row of this snapshot kind, whatever the model or ticker. */
+export function gamesWithKind(db: Db, kind: string): Set<number> {
+  return new Set(db.prepare('SELECT DISTINCT game_id FROM forecasts WHERE snapshot_kind = ?').pluck().all(kind) as number[]);
+}
+
 /** Sources whose new ratings equal the earlier set for every team both have (at least 50 teams compared). */
 export function unchangedSources(prev: Map<string, Map<string, number>>, rows: { source: string; team: string; rating: number }[]): string[] {
   const seen = new Map<string, { n: number; same: number }>();

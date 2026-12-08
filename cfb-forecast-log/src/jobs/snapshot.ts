@@ -1,5 +1,5 @@
 /**
- * Job: snapshot <tuesday|report|pregame|manual>
+ * Job: snapshot <tuesday|report|friday|pregame|manual> [--force]
  *   tuesday : Tue 07:00 — one row per open Kalshi market for this week's games.
  *   report  : Wed evening, after the SEC's initial availability report is ingested —
  *             the same markets again, to measure whether Kalshi lags official news.
@@ -10,7 +10,8 @@
  * Idempotent via the partial UNIQUE index on (game_id, ticker, kind, model).
  */
 import { loadAliases, loadCfbdConfig, loadModelConfig } from '../config';
-import { keepOrientation, openDb, loadRatings, upsertGames, upsertMarkets } from '../db';
+import { gamesWithKind, keepOrientation, openDb, loadRatings, ratingsFetchedAt, upsertGames, upsertMarkets } from '../db';
+import { SNAPSHOT_WINDOWS, inWindow, isScheduledKind, localStamp, ratingsAge } from '../schedule';
 import { log, runJob } from '../log';
 import { assertFitted, homeIndicator, predictV1, vegasProb } from '../model/v1';
 import { adjustForQb, loadModelV2Config, starterStatus, startersFromAttempts } from '../model/v2';
@@ -37,8 +38,22 @@ if (!SNAPSHOT_KINDS.includes(kind)) {
   console.error(`usage: tsx src/jobs/snapshot.ts <${SNAPSHOT_KINDS.join('|')}>`);
   process.exit(2);
 }
+// Hard rule 2: a scheduled kind is written only inside its window. Outside it the run is refused before anything
+// is fetched (and is not recorded as a failed job). With --force it runs that kind's selection and logs the rows
+// as manual, which are never scored.
+const outsideWindow = isScheduledKind(kind) && !inWindow(kind, new Date());
+if (isScheduledKind(kind) && outsideWindow && !process.argv.slice(3).includes('--force')) {
+  console.error(
+    `snapshot:${kind} runs ${SNAPSHOT_WINDOWS[kind].label} America/Chicago; it is ${localStamp(new Date())}. Nothing written.\n` +
+      `To price this kind's games now anyway: npm run snapshot:${kind} -- --force (rows are logged as manual and are not scored).`,
+  );
+  process.exit(2);
+}
+/** The kind the rows are stored under: the kind asked for, or manual for a forced run outside its window. */
+const rowKind: SnapshotKind = outsideWindow ? 'manual' : kind;
 
-runJob(`snapshot:${kind}`, async () => {
+runJob(`snapshot:${rowKind}`, async () => {
+  if (rowKind !== kind) log.warn(`forced ${kind} run outside its window (${SNAPSHOT_WINDOWS[kind as keyof typeof SNAPSHOT_WINDOWS].label}): rows are logged as manual and are not scored`);
   const model = loadModelConfig();
   assertFitted(model);
   const v2 = loadModelV2Config();
@@ -145,14 +160,20 @@ runJob(`snapshot:${kind}`, async () => {
   const mapped = mapMarketsToGames(markets, games, aliases.kalshi, (msg) => log.warn(msg), weekKicks.length ? Math.max(...weekKicks) : undefined);
 
   // Which games this snapshot kind covers. Never a game that has already kicked off.
-  const selected = mapped.filter(({ game }) => {
+  const wanted = mapped.filter(({ game }) => {
     const kick = Date.parse(game.kickoff_utc);
     if (kick <= now.getTime()) return false;
     if (kind === 'tuesday' || kind === 'report' || kind === 'friday') return game.week === week && !tooEarlyFor(game.kickoff_utc, now);
     if (kind === 'pregame') return kick - now.getTime() <= PREGAME_WINDOW_MS;
     return true;
   });
-  log.info(`${selected.length} market(s) selected for kind=${kind}`);
+  // One snapshot per game and kind: a game that already has rows of this kind gets no more. The unique index
+  // only stops the same model twice, so a rerun used to add rows for a model added since (or a market listed
+  // since) at the rerun's time and prices, under a kind that was already taken.
+  const taken = rowKind === 'manual' ? new Set<number>() : gamesWithKind(db, rowKind);
+  const selected = wanted.filter(({ game }) => !taken.has(game.game_id));
+  const done = new Set(wanted.filter(({ game }) => taken.has(game.game_id)).map(({ game }) => game.game_id));
+  log.info(`${selected.length} market(s) selected for kind=${kind}${done.size > 0 ? `; ${done.size} game(s) already have a ${rowKind} snapshot and are left as logged` : ''}`);
   if (kind === 'tuesday' || kind === 'report' || kind === 'friday') {
     const early = new Set(mapped.filter(({ game }) => game.week === week && tooEarlyFor(game.kickoff_utc, now)).map(({ game }) => game.game_id));
     if (early.size > 0) log.info(`${early.size} game(s) of week ${week} kick off more than ${MAX_LEAD_DAYS} days out; left for a later snapshot`);
@@ -161,6 +182,21 @@ runJob(`snapshot:${kind}`, async () => {
     if (selected.length > 0) throw noRatings();
     log.info('no ratings for this week yet and nothing to snapshot');
     return;
+  }
+  // Ratings must come from this week's scheduled pull. Week 13: the Tuesday 06:00 pull failed and the 07:00
+  // snapshot priced 69 games on a Saturday-night preview's ratings without a word. A scheduled kind now writes
+  // nothing (it can be rerun inside its window once ratings are pulled). Pregame rows cannot be retaken, so
+  // pregame logs with a warning, as do manual rows.
+  if (selected.length > 0) {
+    const fetched = ratingsFetchedAt(db, season, week)!;
+    const age = ratingsAge(fetched, now);
+    if (age.status === 'before_week_pull') {
+      const what = `ratings for season ${season} week ${week} were last pulled ${localStamp(new Date(fetched))}, before this week's scheduled pull (${localStamp(age.due)}): the ratings job failed or did not run`;
+      if (isScheduledKind(kind) && rowKind === kind) throw new Error(`${what}. Run \`npm run ratings\`, then this snapshot again inside its window (${SNAPSHOT_WINDOWS[kind].label}).`);
+      log.warn(`${what}. Logging ${rowKind} rows on them anyway; run \`npm run ratings\`.`);
+    } else if (age.status === 'missed_repull') {
+      log.warn(`ratings for season ${season} week ${week} were last pulled ${localStamp(new Date(fetched))}; the ${localStamp(age.due)} re-pull did not land. Using the earlier pull.`);
+    }
   }
 
   // Closing lines for every week that has a selected game (normally just one).
@@ -258,7 +294,7 @@ runJob(`snapshot:${kind}`, async () => {
     rows.push({
       game_id: g.game_id,
       ticker: m.ticker,
-      snapshot_kind: kind,
+      snapshot_kind: rowKind,
       snapshot_utc,
       model_version: model.model_version,
       my_prob: pred.prob,
@@ -334,7 +370,7 @@ runJob(`snapshot:${kind}`, async () => {
         hoursToKickoff: hours,
       });
       if (pm) {
-        spreadRows.push({ game_id: g.game_id, snapshot_kind: kind, snapshot_utc, model_version: m1.model_version, home_margin: pm.home_margin, vegas_spread: spread, ratings_margin: pm.ratings_margin, injury_term: pm.injury_term });
+        spreadRows.push({ game_id: g.game_id, snapshot_kind: rowKind, snapshot_utc, model_version: m1.model_version, home_margin: pm.home_margin, vegas_spread: spread, ratings_margin: pm.ratings_margin, injury_term: pm.injury_term });
         log.info(`  m1 ${g.home_team} ${(-pm.home_margin).toFixed(1)} (Vegas ${spread === null ? 'n/a' : spread}; ratings ${(-pm.ratings_margin).toFixed(1)}, injury ${pm.injury_term.toFixed(1)})`);
       }
     }
@@ -355,12 +391,12 @@ runJob(`snapshot:${kind}`, async () => {
   }
 
   const insert = db.prepare(`
-    INSERT ${kind === 'manual' ? '' : 'OR IGNORE'} INTO forecasts
+    INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO forecasts
       (game_id, ticker, snapshot_kind, snapshot_utc, model_version, my_prob, yes_bid, yes_ask, market_mid, vegas_spread, vegas_prob)
     VALUES (@game_id, @ticker, @snapshot_kind, @snapshot_utc, @model_version, @my_prob, @yes_bid, @yes_ask, @market_mid, @vegas_spread, @vegas_prob)`);
 
   const insertSpread = db.prepare(`
-    INSERT ${kind === 'manual' ? '' : 'OR IGNORE'} INTO spread_forecasts
+    INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO spread_forecasts
       (game_id, snapshot_kind, snapshot_utc, model_version, home_margin, vegas_spread, ratings_margin, injury_term)
     VALUES (@game_id, @snapshot_kind, @snapshot_utc, @model_version, @home_margin, @vegas_spread, @ratings_margin, @injury_term)`);
 
