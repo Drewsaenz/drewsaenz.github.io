@@ -150,7 +150,7 @@ export function buildBoard(raw: Raw[], flags: Map<number, string[]>, cfg: Scorin
 
 export function collectBoard(db: Db, cfg: ScoringConfig): BoardView | null {
   const latest = db
-    .prepare(`SELECT snapshot_kind AS kind, snapshot_utc FROM forecasts WHERE snapshot_kind IN ('tuesday','report','friday','manual') ORDER BY snapshot_utc DESC LIMIT 1`)
+    .prepare(`SELECT snapshot_kind AS kind, snapshot_utc FROM forecasts WHERE snapshot_kind IN ('tuesday','report','friday','manual') AND id NOT IN (SELECT forecast_id FROM forecast_voids) ORDER BY snapshot_utc DESC LIMIT 1`)
     .get() as { kind: string; snapshot_utc: string } | undefined;
   if (!latest) return null;
   const raw = db
@@ -159,8 +159,9 @@ export function collectBoard(db: Db, cfg: ScoringConfig): BoardView | null {
               m.yes_team, g.home_team, g.away_team, g.kickoff_utc
          FROM forecasts f JOIN markets m ON m.ticker = f.ticker JOIN games g ON g.game_id = f.game_id
         WHERE f.snapshot_kind = ? AND f.snapshot_utc = ?
+          AND f.id NOT IN (SELECT forecast_id FROM forecast_voids)
           AND g.week = COALESCE(
-            (SELECT MAX(g2.week) FROM forecasts f2 JOIN games g2 ON g2.game_id = f2.game_id WHERE f2.snapshot_kind = 'tuesday'),
+            (SELECT MAX(g2.week) FROM forecasts f2 JOIN games g2 ON g2.game_id = f2.game_id WHERE f2.snapshot_kind = 'tuesday' AND g2.season = g.season),
             (SELECT MIN(g3.week) FROM forecasts f3 JOIN games g3 ON g3.game_id = f3.game_id WHERE f3.snapshot_utc = ?))`,
     )
     .all(latest.kind, latest.snapshot_utc, latest.snapshot_utc) as Raw[];

@@ -333,6 +333,7 @@ const PICK_SELECT = `
          g.home_team, g.away_team, g.home_points, g.away_points, g.completed, g.kickoff_utc,
          (SELECT f.vegas_spread FROM forecasts f
            WHERE f.game_id = p.game_id AND f.snapshot_kind <> 'manual' AND f.vegas_spread IS NOT NULL AND f.snapshot_utc < g.kickoff_utc
+             AND f.id NOT IN (SELECT forecast_id FROM forecast_voids)
            ORDER BY f.snapshot_utc DESC LIMIT 1) AS vegas_spread
     FROM picks p LEFT JOIN games g ON g.game_id = p.game_id`;
 

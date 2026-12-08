@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canonicalPlayer, factPositionOf, indexRoster, rosterMatch } from '../src/players';
+import { canonicalPlayer, factPositionOf, indexRoster, rosterMatch, skeleton } from '../src/players';
 
 const roster = indexRoster([
   { team: 'Mississippi State', first: 'AJ', last: 'Swann', position: 'QB' },
@@ -79,4 +79,25 @@ test('a resolved player carries his roster position', () => {
 test('a full-name match wins over a wrong position label', () => {
   assert.equal(c('Texas', 'Cade Phillips', 'LB'), 'Kade Phillips');
   assert.equal(c('Mississippi State', 'Camario Taylor', 'RB'), 'Kamario Taylor');
+});
+
+test('rule 5: a mangled last name resolves on first name + consonant skeleton, one candidate, no position conflict', () => {
+  const r = indexRoster([
+    { team: 'Texas', first: 'Trevor', last: 'Goosby', position: 'OT' },
+    { team: 'Texas', first: 'Andre', last: 'Cojoe', position: 'OT' },
+    { team: 'Texas', first: 'Michael', last: 'Taaffe', position: 'S' },
+    { team: 'Texas', first: 'Michael', last: 'Terry', position: 'LB' },
+    { team: 'Texas', first: 'Devin', last: 'Brown', position: 'QB' },
+  ]);
+  for (const spoken of ['Trevor Guzby', 'Trevor Gby', 'Trevor Goby', 'Trevor Goulby']) assert.equal(canonicalPlayer(r, 'Texas', spoken, 'OL'), 'Trevor Goosby', spoken);
+  assert.equal(canonicalPlayer(r, 'Texas', 'Trevor Guzby', 'unknown'), 'Trevor Goosby');
+  assert.equal(canonicalPlayer(r, 'Texas', 'Andre Kojo', 'OL'), 'Andre Cojoe');
+  assert.equal(skeleton('Goosby'), skeleton('Guzby'));
+  // A different first name, a bare last name, or a position that rules the player out: no match.
+  assert.equal(canonicalPlayer(r, 'Texas', 'Tyler Guzby', 'OL'), null);
+  assert.equal(canonicalPlayer(r, 'Texas', 'Guzby', 'OL'), null);
+  assert.equal(canonicalPlayer(r, 'Texas', 'Trevor Guzby', 'QB'), null);
+  assert.equal(canonicalPlayer(r, 'Texas', 'Michael Taffy', 'DB'), 'Michael Taaffe');
+  assert.equal(canonicalPlayer(r, 'Texas', 'Michael Taffy', 'LB'), null); // the skeleton is Taaffe's, but he is a safety
+  assert.equal(canonicalPlayer(r, 'Texas', 'Devin Bryant', 'DB'), null);
 });

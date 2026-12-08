@@ -15,6 +15,11 @@
  *  4. Exactly one candidate left -> its roster name. Otherwise no change.
  *  A bare last name only one player on the team has resolves to him whatever the
  *  position label says, and a resolved fact takes the roster's position.
+ *  5. No candidate under rule 1 (2026-12-07): captions mangle vowels far more than
+ *     consonants ("Trevor Guzby", "Goby", "Goulby" for Goosby were all 2-3 edits out).
+ *     With a spoken first name equal to the roster's, a last name whose consonant
+ *     skeleton is within one edit of exactly one roster player's, and no position
+ *     conflict, that player is the match.
  *
  * Rule 3 falls back rather than rejecting, so "Billy Puckett" still resolves
  * to the only Puckett at QB. Two Colemans on the line stay unresolved.
@@ -72,6 +77,17 @@ const lastWord = (s: string) => {
 };
 const sound = (x: string) => x.replace(/^c/, 'k');
 
+/** Consonants of a last name as captions hear them: vowels, h, w and y dropped; c/q as k; z as s; ph as f. */
+export function skeleton(last: string): string {
+  return last
+    .toLowerCase()
+    .replace(/ph/g, 'f')
+    .replace(/[cq]/g, 'k')
+    .replace(/z/g, 's')
+    .replace(/[aeiouhwy]/g, '')
+    .replace(/(.)\1+/g, '$1');
+}
+
 function lastNameCount(players: RosterPlayer[], sLast: string): number {
   return players.filter((p) => {
     const rLast = lastWord(p.last);
@@ -119,7 +135,20 @@ export function rosterMatch(roster: RosterIndex, team: string | null, spoken: st
     if (rLast === sLast) return true;
     return Math.min(rLast.length, sLast.length) >= 4 && editDistance(rLast, sLast) <= 1;
   });
-  if (cands.length === 0) return null;
+  if (cands.length === 0) {
+    if (tokens.length < 2) return null;
+    const sk = skeleton(sLast);
+    const group5 = position ? GROUPS[position] : undefined;
+    const bySkeleton = players.filter((p) => {
+      const rk = skeleton(lastWord(p.last));
+      if (sk.length < 2 || rk.length < 2 || nameTokens(p.first)[0] !== tokens[0]) return false;
+      return rk === sk || (Math.max(sk.length, rk.length) >= 3 && editDistance(rk, sk) <= 1);
+    });
+    if (bySkeleton.length !== 1) return null;
+    const only5 = bySkeleton[0];
+    if (group5 && only5.position !== null && !group5.includes(only5.position)) return null;
+    return only5;
+  }
   // A bare last name that only one player on the team has is that player, whatever
   // position the extractor guessed ("Smothers" labeled QB is the running back).
   if (tokens.length === 1 && cands.length === 1 && lastNameCount(players, sLast) === 1) return cands[0];

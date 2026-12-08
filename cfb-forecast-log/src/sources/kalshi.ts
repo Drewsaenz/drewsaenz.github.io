@@ -166,12 +166,20 @@ export interface MappedMarket {
  * scope: a later week whose games CFBD has not listed yet (conference title games,
  * FCS playoffs) or a bowl. It is skipped with a warning so it cannot stop this
  * week's markets. A bad team name still fails, and so does a market inside the week.
+ *
+ * Second exception, only when the caller passes the week bound (2026-12-07): the team is a
+ * real one but CFBD has no game for it within 4 days of the market's date. That is a game the
+ * regular-season schedule does not carry (the Celebration Bowl sits inside Army-Navy week and
+ * would have failed that week's snapshots). Skipped with its own warning. A market that is
+ * only off by a day or two from a real game still fails.
  */
 export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], aliases: Record<string, string>, warn: (msg: string) => void = () => {}, scopeEnd?: number): MappedMarket[] {
   const out: MappedMarket[] = [];
   const problems: string[] = [];
   const beyond: string[] = [];
+  const noGame: string[] = [];
   const WINDOW_MS = 36 * 3_600_000;
+  const NO_GAME_MS = 4 * 24 * 3_600_000;
   const lastKickoff = scopeEnd ?? (games.length > 0 ? Math.max(...games.map((g) => Date.parse(g.kickoff_utc))) : -Infinity);
   const known = new Set<string>();
   for (const g of games) {
@@ -197,6 +205,13 @@ export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], ali
     if (candidates.length === 0 && known.has(team) && anchor.getTime() - lastKickoff > WINDOW_MS) {
       beyond.push(m.ticker);
       continue;
+    }
+    if (candidates.length === 0 && known.has(team) && scopeEnd !== undefined) {
+      const near = games.some((g) => (g.home_team === team || g.away_team === team) && Math.abs(Date.parse(g.kickoff_utc) - anchor.getTime()) <= NO_GAME_MS);
+      if (!near) {
+        noGame.push(m.ticker);
+        continue;
+      }
     }
     if (candidates.length !== 1) {
       let hint = '';
@@ -227,6 +242,9 @@ export function mapMarketsToGames(markets: KalshiMarket[], games: GameRow[], ali
   }
   if (beyond.length > 0) {
     warn(`Kalshi: skipped ${beyond.length} market(s) dated after this week's last game with no CFBD game yet (out of scope): ${beyond.slice(0, 6).join(', ')}${beyond.length > 6 ? ', ...' : ''}`);
+  }
+  if (noGame.length > 0) {
+    warn(`Kalshi: skipped ${noGame.length} market(s) for a team with no CFBD game within 4 days of the market date (a game the regular-season schedule does not carry): ${noGame.slice(0, 6).join(', ')}${noGame.length > 6 ? ', ...' : ''}`);
   }
   if (problems.length > 0) {
     throw new Error(`Kalshi: ${problems.length} unmapped market(s):\n  ${problems.join('\n  ')}`);
