@@ -1,0 +1,56 @@
+{
+  "model_version": "v4.4-avail",
+  "base_model_version": "v1-blend",
+  "created_at": "2026-12-07",
+  "points_to_logit": 0.14105,
+  "status_weights": {
+    "out": 1,
+    "doubtful": 0.75,
+    "limited": 0.5,
+    "questionable": 0.35,
+    "probable": 0.1,
+    "available": 0,
+    "returning": 0
+  },
+  "lookback_days": 8,
+  "min_confidence": 0.5,
+  "qb": {
+    "points": 6,
+    "min_starter_share": 0.4,
+    "weeks_checked": 3,
+    "fade_per_missed_week": 0.25,
+    "min_fade": 0.25
+  },
+  "rb_points": 3,
+  "receiver_points": 4,
+  "defense_points": 8,
+  "ol_points_each": 0.6,
+  "ol_cap": 2,
+  "non_qb_cap": 6,
+  "coach": {
+    "window_days": 21,
+    "head_coach_change_points": 1,
+    "coordinator_change_points": 0
+  },
+  "sources": {
+    "official_model": "availability-report",
+    "min_unofficial_sources": 2,
+    "unnamed_outlet": "by_site",
+    "game_hours": 4
+  },
+  "name_match": "strict",
+  "depth_chart": {
+    "bench_points": 3,
+    "role_weights": {
+      "benched": 1,
+      "competition": 0.5
+    },
+    "min_sources": 2
+  },
+  "rules": 2,
+  "clamp": [
+    0.02,
+    0.98
+  ],
+  "_note": "v4.4-avail = v4.3-avail's weights, strict names and depth-chart layer, on the second revision of the layering rules (rules: 2), from the 2026-12-07 audit. The status used is the most severe one more than half of the outlets support (v4.1 took the second most severe outlet however many spoke: 25 outlets on UCLA's QB before USC, 4 saying out, read as out); shows and articles cannot lower an official Out; a season-long status stated before the window is dropped once a later official report does not list the player Out or two outlets clear him (Texas, Richard Wesley); one outlet with two statuses at the same instant counts as the more severe; a coaching change is dated by its first mention and the head coach has to be the one changing (Florida State's Nov 1 firing was 'recent' through December; 'position coach fired by head coach X' was a head-coach change); a January date belongs to the season that started the previous July; the depth chart's undecided-job fallback competes with a corroborated 'starter' by time; and the fresh-news filter reads each outlet's latest word before the previous game, with the official report for that game as the whole truth. Also new (found while replaying the season for the v6 fit): sources.game_hours 4, so news posted within four hours after the previous kickoff is read as being about that game, not the next one (Oklahoma State's QB was 'questionable' in two stories an hour into the Arizona State game, played, and counted against Kansas). Every weight is the same prior as v4.3. Not logged as its own model: it is the injury layer of v6-fused. Approved by Drew 2026-12-07. Any change after v6 rows exist is a new model_version."
+}

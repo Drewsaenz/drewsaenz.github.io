@@ -302,6 +302,55 @@ thing: a starting QB who lost the job without being hurt (`src/model/v43.ts`).
   v5.3; for games logged before it existed the board and Games tab fall back to v5.1. v5.1 and v5.2 move to
   "Also logged, not read". v5.2 had matched v5.1 on every graded game when this was decided. The board's QB flag (`qbFlags`) is unchanged because the report's News check is scored off it.
 
+## Model v6 (`model_version = 'v6-fused'`, approved by Drew 2026-12-07)
+
+v5's formula on a corrected injury layer, refit cleanly. Built from the 2026-12-07 audit (`AUDIT-2026-12-07.md`, items 1-8 and 10).
+Logged on every snapshot beside v5.3. **Not the main model**: the board, report focus list and Games tab still read v5.3;
+switching is Drew's call (`DEFAULT_FOCUS_MODELS`, model pick in `src/board.ts` and `src/app/page.ts`).
+
+Injury layer `config/model-v4.4.json` (`v4.4-avail`: v4.3's weights, strict names and depth chart; an input to v6 only). `rules: 2`
+switches on the second revision of the layering rules; v4 to v4.3 run exactly as before (checked: identical output on all
+6,528 logged team-snapshots).
+
+- **Majority status.** The status used is the most severe one more than half of the outlets support (still at least 2
+  outlets). v4.1 took the second most severe outlet however many spoke: 25 outlets on UCLA's QB before USC, 4 saying out,
+  read as out, 6 points; he threw 35 passes.
+- **Official Out holds.** Shows and articles after a report can add to it or lower a Questionable; they cannot lower an Out.
+- **Season-long Out is cleared** when the team's latest official report after it does not list him Out, or 2 outlets have
+  since called him available or returning (recaps count here). Texas: Richard Wesley, "out for the season" on two shows, played.
+- **Same outlet, two statuses, same instant**: the more severe, not row order.
+- **Game hours** (`sources.game_hours: 4`, found in the replay, not in the audit): news posted within 4 hours after the
+  previous kickoff is about that game. Oklahoma State's QB was "questionable" in two stories an hour into the Arizona State
+  game, played, and counted against Kansas.
+- **Coaching changes** are dated by their first mention this season, per coach and direction (leaving or arriving); entries
+  of one role and direction whose mentions run into each other are one story (a misspelled name, the next interim, the
+  permanent hire). Florida State's Nov 1 firing had been "recent" through December. `coachRoleStrict` needs the title to
+  belong to the named coach: "position coach fired by head coach X", "DC hired as Cincinnati's head coach" and "Coach X has
+  not named a starter" are not head-coach changes. A change older than the coaching facts (they start 2026-11-01) is dated
+  by the first time it came up.
+- **January** belongs to the season that started the previous July (`seasonStartIso`).
+- **Depth chart**: one benched plus one undecided outlet, both after two called him the starter, is an open job.
+- **Fresh-news filter** (`alreadyOutLatest`): each outlet's latest word before the previous game (one outlet still saying
+  out or doubtful is enough, on purpose: dropping an item only moves the model toward the line), and an official report for
+  that game is the whole truth. v5.1's filter said yes on any single fact, even one taken back the next day.
+
+Fit (`npm run v6:fit`, `config/model-v6.json`; `-- --dry-run` writes nothing, `--diff` lists the rows that separate it from v5.3):
+
+- `sigmoid(a*logit(vegas) + b*logit(v1)/temper + w(h)*c*injury)`. `symmetric`: no intercept, and v1 enters as the mean of
+  the two mirror markets' logits (`symmetricV1`), so a game's two markets sum to 1.
+- One ticker per game, every scheduled snapshot, each game weighing 1 in all. v5's fit counted each game about three times.
+- `c` prior 0.1182 = 4*phi(0)/13.5: an injury point moves the model like a point of the line at pick'em (v5's 0.14105 moved
+  it like 1.3 to 1.5). Held at the prior until `min_injury_rows` (100) games carry a term. temper and the fade are v5's.
+- First fit (2026-12-07, 815 rows, 330 games, weeks 9-14): a 0.8393, b 0.1615 (priors 0.8401, 0.1599), c held (61 games
+  carry a term; freed, the data says 0.07). Leave-one-week-out Brier: v6 0.1846, priors alone 0.1845, v5.3's weights on its
+  own layer replayed 0.1844, Kalshi 0.1840, Vegas 0.1845, v1 0.1890. **The clean refit lands on the priors, and v6 does not
+  score better than v5.3 on this season's rows.** On the 79 Tuesday games v5.3 logged: v6 0.1783, v5.3 0.1736, Kalshi 0.1761;
+  that gap is three games (Tulane-North Texas, same 6 points at the smaller c; UCLA-USC, where v5.3 had the QB wrongly out
+  and UCLA lost; LSU-Texas). On the 61 games with an injury term, v6 with and without the term score the same (0.1819, 0.1820).
+  The fixes make the inputs right; whether the injury term is worth anything is still unmeasured.
+- In the replay the layer puts points on 271 team-snapshots (v4.3: 317) and coaching changes are 7% of them (17%).
+- `npm run v6:check` previews this week; `npm run v4:check -- --v44` shows the layer.
+
 ## Spread model m1 (`src/model/m1.ts`, `model_version = 'm1-margin'`, approved by Drew 2026-11-22)
 
 A point-spread model trained on final scoring margins (not a win probability turned into points). Rows go to
@@ -442,7 +491,7 @@ normal quantile. No line, no availability. Reads only: no rows, no model_version
 
 Read three: **v5.3-fused** (main model; v5-fused until 2026-11-12, v5.1-fused until 2026-11-23), **v3-anchor** (market baseline), **v1-blend** (raw-ratings check). The others
 (v2, v4, v4.1) keep logging but are not read. The weekly report puts the three first, summarizes only them, and
-scores the rest below an "Also logged, not read" divider (`focus_models` in config/scoring.json overrides the
+scores the rest (v6-fused included, until Drew switches to it) below an "Also logged, not read" divider (`focus_models` in config/scoring.json overrides the
 default list in `src/config.ts`). The tracker board shows v5 as "the model" once its rows exist.
 
 ## Scoring (`src/score.ts`)

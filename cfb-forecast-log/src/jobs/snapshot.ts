@@ -17,7 +17,7 @@ import { adjustForQb, loadModelV2Config, starterStatus, startersFromAttempts } f
 import { assertV3Fitted, loadModelV3Config, predictV3 } from '../model/v3';
 import { loadModelV4Config, nameMatcher, predictV4, type TeamAdjustment } from '../model/v4';
 import { adjustmentFor, describe, loadV4Inputs } from '../model/v4-inputs';
-import { loadModelV5Config, predictV5 } from '../model/v5';
+import { MODEL_V6_FILE, loadModelV5Config, predictV5, symmetricV1 } from '../model/v5';
 import { freshAdjustment } from '../model/v51';
 import { isM1Fitted, loadModelM1Config, predictM1 } from '../model/m1';
 import { weeksMissed } from '../model/v4';
@@ -90,6 +90,15 @@ runJob(`snapshot:${kind}`, async () => {
   const v53 = v53cfg.fitted_at && v53cfg.coefs ? v53cfg : null;
   if (!v53) log.warn(`config/model-v5.3.json has no coefficients; no ${v53cfg.model_version} rows this snapshot.`);
   else if (v53.injury_model_version !== v43.model_version) throw new Error(`model-v5.3.json expects injury model ${v53.injury_model_version} but model-v4.3.json is ${v43.model_version}`);
+  // v6: v5's formula refit one row per game with no intercept, on the v4.4 injury layer (rules 2). Optional until `npm run v6:fit`.
+  const v44 = loadModelV4Config('model-v4.4.json');
+  if (v44.base_model_version !== model.model_version) {
+    throw new Error(`config/model-v4.4.json builds on ${v44.base_model_version} but model-v1.json is ${model.model_version}`);
+  }
+  const v6cfg = loadModelV5Config(MODEL_V6_FILE);
+  const v6 = v6cfg.fitted_at && v6cfg.coefs ? v6cfg : null;
+  if (!v6) log.warn(`config/${MODEL_V6_FILE} is not fitted yet; run \`npm run v6:fit\`. No ${v6cfg.model_version} rows this snapshot.`);
+  else if (v6.injury_model_version !== v44.model_version) throw new Error(`${MODEL_V6_FILE} expects injury model ${v6.injury_model_version} but model-v4.4.json is ${v44.model_version}`);
   const now = new Date();
   // Pregame only: if CFBD is down, decide "anything kicking off soon?" from the last cached schedule
   // (up to 24 h old) instead of failing. A game that is due still needs CFBD's lines, so that run fails loud.
@@ -215,6 +224,16 @@ runJob(`snapshot:${kind}`, async () => {
     }
     return adj53.get(team)!;
   };
+  // v6: the v4.4 layer (rules 2) through the same fresh-news filter.
+  const adj6 = new Map<string, ReturnType<typeof freshAdjustment>>();
+  const adjFor6 = (team: string, at: string) => {
+    if (!adj6.has(team)) {
+      const st = v4Starters.get(team);
+      const base = adjustmentFor(db, v44, v4Inputs!, v4Starters, team, at);
+      adj6.set(team, freshAdjustment(db, v44, base, at, st ? weeksMissed(v4Inputs!.weekly, team, st.player, nameMatcher(v44)) : 0));
+    }
+    return adj6.get(team)!;
+  };
 
   const snapshot_utc = now.toISOString();
   const rows: ForecastInsert[] = [];
@@ -288,6 +307,16 @@ runJob(`snapshot:${kind}`, async () => {
       rows.push({ ...v1Row, model_version: v53.model_version, my_prob: p53 });
       for (const a of [y53, o53]) for (const i of a.items) if (i.status === 'benched' || i.status === 'competition') log.info(`  v5.3 ${a.team} QB ${i.player} ${i.status} ${i.points.toFixed(1)} (${i.note})`);
     }
+    let p6: number | null = null;
+    if (v6) {
+      const hours = (Date.parse(g.kickoff_utc) - now.getTime()) / 3_600_000;
+      // v1 for the mirror market, so both tickers of a game read the same ratings number and sum to 1.
+      const mirror = predictV1(model, { yes_team: opponent, opponent: m.yes_team, home: homeIndicator(opponent, g.home_team, g.neutral_site === 1), ratings });
+      const [y6, o6] = [adjFor6(m.yes_team, snapshot_utc), adjFor6(opponent, snapshot_utc)];
+      p6 = predictV5(v6, { p1: symmetricV1(pred.prob, mirror?.prob ?? null), pVegas: v1Row.vegas_prob, injuryPoints: o6.points - y6.points, hoursToKickoff: hours });
+      rows.push({ ...v1Row, model_version: v6.model_version, my_prob: p6 });
+      if (y6.points > 0.05 || o6.points > 0.05) log.info(`  v6 ${describe(y6)} | ${describe(o6)}`);
+    }
     if (m1 && !spreadRows.some((r) => r.game_id === g.game_id)) {
       const hours = (Date.parse(g.kickoff_utc) - now.getTime()) / 3_600_000;
       const pm = predictM1(m1, {
@@ -307,7 +336,7 @@ runJob(`snapshot:${kind}`, async () => {
     if (ay.points > 0.05 || ao.points > 0.05 || ay.coach.length || ao.coach.length) log.info(`  v4 ${describe(ay)} | ${describe(ao)}`);
     const qbNote = [q.yes_qb, q.opp_qb].filter((x) => x && x.weight > 0).map((x) => `${x!.team} QB ${x!.player} ${x!.status}`);
     log.info(
-      `${m.ticker}: ${m.yes_team} my=${pred.prob.toFixed(3)} v2=${q.prob.toFixed(3)} v3=${p3.toFixed(3)} v4=${p4.toFixed(3)} v4.1=${p41.toFixed(3)}${p5 === null ? '' : ` v5=${p5.toFixed(3)}`}${p51 === null ? '' : ` v5.1=${p51.toFixed(3)}`}${p52 === null ? '' : ` v5.2=${p52.toFixed(3)}`}${p53 === null ? '' : ` v5.3=${p53.toFixed(3)}`}${qbNote.length ? ` (${qbNote.join('; ')})` : ''} [${pred.sources_used.join(',')}] ` +
+      `${m.ticker}: ${m.yes_team} my=${pred.prob.toFixed(3)} v2=${q.prob.toFixed(3)} v3=${p3.toFixed(3)} v4=${p4.toFixed(3)} v4.1=${p41.toFixed(3)}${p5 === null ? '' : ` v5=${p5.toFixed(3)}`}${p51 === null ? '' : ` v5.1=${p51.toFixed(3)}`}${p52 === null ? '' : ` v5.2=${p52.toFixed(3)}`}${p53 === null ? '' : ` v5.3=${p53.toFixed(3)}`}${p6 === null ? '' : ` v6=${p6.toFixed(3)}`}${qbNote.length ? ` (${qbNote.join('; ')})` : ''} [${pred.sources_used.join(',')}] ` +
         `mkt=${hasQuote ? ((m.yes_bid! + m.yes_ask!) / 200).toFixed(3) : 'n/a'} vegas=${spread === null ? 'n/a' : vegasProb(model, spread, yesIsHome).toFixed(3)}`,
     );
   }

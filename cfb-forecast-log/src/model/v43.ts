@@ -30,7 +30,7 @@
  */
 import type { Db } from '../db';
 import { sameName, type Starter } from './v2';
-import { siteOf, type ModelV4Config, type TeamAdjustment } from './v4';
+import { rev2, siteOf, type ModelV4Config, type TeamAdjustment } from './v4';
 
 export type DepthVote = 'benched' | 'competition' | 'starter';
 
@@ -78,7 +78,7 @@ export function depthChart(db: Db, cfg: ModelV4Config, team: string, starter: St
           AND as_of <= ? AND as_of > ? AND COALESCE(confidence, 0) >= ?
         ORDER BY as_of DESC`,
     )
-    .all(team, cfg.sources?.official_model ?? 'availability-report', atIso, prev ?? since, cfg.min_confidence) as RoleRow[];
+    .all(team, cfg.sources?.official_model ?? 'availability-report', atIso, prev ? new Date(Date.parse(prev) + (cfg.sources?.game_hours ?? 0) * 3_600_000).toISOString() : since, cfg.min_confidence) as RoleRow[];
 
   // Each outlet's latest word (rows are newest first; at the same instant the more severe vote).
   const perOutlet = new Map<string, { vote: DepthVote; row: RoleRow }>();
@@ -103,9 +103,13 @@ export function depthChart(db: Db, cfg: ModelV4Config, team: string, starter: St
     .map((x) => ({ ...x, at: x.rows[need - 1].as_of }))
     .sort((a, b) => (a.at === b.at ? SEVERITY[b.v] - SEVERITY[a.v] : a.at < b.at ? 1 : -1));
   let pick: { v: DepthVote; rows: RoleRow[] } | null = corroborated[0] ?? null;
+  const unsure = [...(benchedSaid ? by('benched') : []), ...by('competition')].sort((a, b) => (a.as_of < b.as_of ? 1 : -1));
   if (!pick) {
-    const unsure = [...(benchedSaid ? by('benched') : []), ...by('competition')].sort((a, b) => (a.as_of < b.as_of ? 1 : -1));
     if (unsure.length >= need) pick = { v: 'competition', rows: unsure };
+  } else if (rev2(cfg) && pick.v === 'starter' && unsure.length >= need && unsure[need - 1].as_of > corroborated[0].at) {
+    // Rules 2: the most recent word wins here too. One outlet saying benched plus one saying undecided, both
+    // after two outlets called him the starter, is an open job; v4.3 kept the older "starter".
+    pick = { v: 'competition', rows: unsure };
   }
   if (!pick || pick.v === 'starter') return null;
   const weight = dc.role_weights[pick.v] ?? 0;
