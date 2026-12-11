@@ -283,7 +283,9 @@ function baseStages(): Stage[] {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export function renderTracker(s: TrackerState, results: ResultsView | null = null, board: BoardView | null = null, sources: SourcesView | null = null): string {
+/** public: the shareable copy (GitHub Pages). Drops warnings, job runs, sources and the auto-refresh. */
+export function renderTracker(s: TrackerState, results: ResultsView | null = null, board: BoardView | null = null, sources: SourcesView | null = null, opts: { public?: boolean } = {}): string {
+  const pub = !!opts.public;
   const icon: Record<StageStatus, string> = { done: '✓', active: '●', pending: '', failed: '!' };
   const word: Record<StageStatus, string> = { done: 'Done', active: 'In progress', pending: 'Up next', failed: 'Failed' };
   const SHORT: Record<string, string> = { ratings: 'Ratings', tuesday: 'Picks', pregame: 'Pregame', results: 'Graded', report: 'Report' };
@@ -308,8 +310,8 @@ export function renderTracker(s: TrackerState, results: ResultsView | null = nul
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="300">
-<title>Forecast Tracker</title>
+${pub ? '' : '<meta http-equiv="refresh" content="300">'}
+<title>${pub ? 'CFB Forecast Log' : 'Forecast Tracker'}</title>
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828}
 @media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b}}
@@ -343,8 +345,8 @@ ${SOURCES_CSS}
 <body><main>
 <h1>${esc(title)}</h1>
 <div class="head">${esc(s.headline)}</div>
-<div class="upd" id="upd" data-at="${s.generatedAt}">Updated ${esc(shortTime(s.generatedAt))}</div>
-${warnings}
+<div class="upd"${pub ? '' : ` id="upd" data-at="${s.generatedAt}"`}>${pub ? 'Published' : 'Updated'} ${esc(shortTime(s.generatedAt))}</div>
+${pub ? '<div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi.</div>' : warnings}
 <section class="card"><ol class="steps">${steps}</ol>${focusLine}</section>
 <section class="card">
   <div class="label">Season progress</div>
@@ -353,17 +355,17 @@ ${warnings}
 </section>
 ${board && board.rows.length ? renderBoard(board, shortTime) : ''}
 ${results ? renderResults(results) : ''}
-${sources && sources.totals.items ? renderSources(sources, shortTime) : ''}
-<section class="card">
+${!pub && sources && sources.totals.items ? renderSources(sources, shortTime) : ''}
+${pub ? '' : `<section class="card">
   <div class="label" style="margin-bottom:6px">Last job runs</div>
   <table><thead><tr><th>Job</th><th>Last success</th><th>Last failure</th></tr></thead><tbody>${jobs}</tbody></table>
-</section>
+</section>`}
 </main>
 <div id="tip" role="tooltip"></div>
 <script>
 ${RESULTS_JS}
 ${BOARD_JS}
-(function(){var el=document.getElementById('upd');var at=Date.parse(el.dataset.at);
+(function(){var el=document.getElementById('upd');if(!el)return;var at=Date.parse(el.dataset.at);
 function tick(){var m=Math.round((Date.now()-at)/60000);el.textContent='Updated '+(m<1?'just now':m+' min ago');
 if(m>${STALE_PREGAME_MIN}){el.classList.add('stale');el.textContent+=' (stale: the Mac may be asleep or cron is off)';}}
 tick();setInterval(tick,30000);})();

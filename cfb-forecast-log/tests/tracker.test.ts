@@ -91,3 +91,15 @@ test('parseJobLog counts failures in a row and resets on success', () => {
   const recovered = parseJobLog([line('11:45', false), line('12:45', false), line('13:45', true)].join('\n'));
   assert.equal(recovered.find((r) => r.job === 'news:extract')!.failStreak, 0);
 });
+
+test('public copy drops warnings, job runs and auto-refresh', () => {
+  const log = LOG + '\n2026-11-01T11:00:05.000Z ERROR [resolve] FAILED, nothing written for this run: boom';
+  const s = collectState(seed(), new Date('2026-11-01T12:00:00Z'), log, null);
+  const priv = renderTracker(s);
+  assert.match(priv, /Last job runs/);
+  assert.match(priv, /class="warn"/);
+  const pub = renderTracker(s, null, null, null, { public: true });
+  assert.doesNotMatch(pub, /Last job runs|class="warn"|http-equiv="refresh"|id="upd"/);
+  assert.match(pub, /<title>CFB Forecast Log<\/title>/);
+  assert.match(pub, /Published/);
+});

@@ -354,6 +354,15 @@ a time, POSTs from other origins refused. It writes nothing itself and has no or
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet
 only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Cron `@reboot` starts it at login.
 
+### `publish`: shareable page (cron, or on demand)
+
+`npm run publish` (`scripts/publish.ts`) renders the tracker in public mode (`renderTracker(..., { public: true })`: board and
+results only; no warnings, job runs, news sources or auto-refresh) and pushes it to the site's `main` branch as `cfb/index.html`,
+served by GitHub Pages at https://drewsaenz.github.io/cfb/ (the repo is public, so anyone with the link can see it). It works in a
+dedicated worktree at `data/pages` on `origin/main`, so the checked-out branch is untouched; a page identical to the last one
+pushes nothing. `-- --dry` writes `reports/public.html` only. The page shows model probabilities, Kalshi, Vegas and scores,
+never raw ratings, so no FEI numbers leave the Mac.
+
 ### `power` (on demand)
 
 `npm run power -- [--week N] [--out <file.json>]` (`scripts/power.ts`): every rated team's expected margin, in points, against an
