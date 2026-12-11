@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>CFB Forecast Log</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+@media (max-width:600px){main{padding:16px 12px 40px}.card{padding:14px}.head{font-size:20px}}
+h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.head{font-size:22px;font-weight:650;margin:0 0 4px}
+.upd{color:var(--muted);font-size:13px;margin-bottom:20px}.upd.stale{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:14px}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr)}
+.step{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default}
+.step:not(:first-child)::before{content:"";position:absolute;top:12px;left:-50%;right:50%;height:2px;background:var(--line)}
+.step.done+.step::before{background:var(--ok)}
+.dot{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;border:2px solid var(--line);color:var(--muted);background:var(--card)}
+.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.active .dot{border-color:var(--accent);color:var(--accent)}
+.failed .dot{background:var(--bad);border-color:var(--bad);color:#fff}
+.sl{font-size:12px;color:var(--muted)}.done .sl,.active .sl{color:var(--ink)}.failed .sl{color:var(--bad)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.focus{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.label{font-weight:600}.state{font-weight:500;font-size:12px;color:var(--muted);margin-left:4px}
+.active .state{color:var(--accent)}.failed .state{color:var(--bad)}.done .state{color:var(--ok)}
+.pips{display:flex;gap:4px;margin:8px 0 4px}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
+.small{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td.bad{color:var(--bad);font-weight:600}
+
+:root{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#8b5cf6;--s5:#78716c;--s6:#c99a0e;--s7:#0e9fae;--s8:#d6409f;--s9:#9a6b3f;--s10:#5b6bd6;--grid:#e1e0d9;--axis:#c3c2b7;--tick:#898781}
+@media (prefers-color-scheme:dark){:root{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#a78bfa;--s5:#a8a29e;--s6:#e0b43a;--s7:#2cc0cf;--s8:#ec6cbf;--s9:#c08b5c;--s10:#8b97ef;--grid:#2c2c2a;--axis:#383835}}
+h2.sec{font-size:17px;margin:28px 0 10px}h2.sec .small{font-weight:400;margin-left:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tl{font-size:12px;color:var(--muted)}.tv{font-size:24px;font-weight:650;margin:2px 0}.ts{font-size:12px;color:var(--muted)}
+.tile.lead{border-color:var(--s1)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend .faint{opacity:.55}.legend .strong{color:var(--ink);font-weight:600}.legend .strong i{height:5px}
+svg.chart{width:100%;height:auto;display:block;margin-top:4px;overflow:visible}svg.calib{max-width:340px}
+.chart .grid{stroke:var(--grid);stroke-width:1}.chart .base{stroke:var(--axis);stroke-width:1}
+.chart .ref{stroke:var(--axis);stroke-width:1.5}
+.chart .tick{fill:var(--tick);font-size:11px;font-variant-numeric:tabular-nums}
+.chart .ring{stroke:var(--card);stroke-width:2}
+.chart .hit,.chart .hitc{fill:transparent;cursor:crosshair}
+.chart .xhair{stroke:var(--axis);stroke-width:1;visibility:hidden}
+.legend.toggles{align-items:center}
+.legend .lg{font:inherit;font-size:13px;color:inherit;background:none;border:1px solid transparent;border-radius:999px;padding:2px 8px;cursor:pointer}
+.legend .lg:hover{border-color:var(--line)}.legend .lg.off{opacity:.35;text-decoration:line-through}
+.legend .lg.strong{color:var(--ink);font-weight:600}.legend .lg.strong i{height:5px}.legend .lg.faint{opacity:.6}.legend .lg.faint.off{opacity:.3}
+.legend .lgq{display:inline-flex;gap:4px;margin-left:auto}.legend .lgset{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer}
+.legend .lgset:hover{color:var(--ink)}.chart .ser.gone{display:none}
+.chart.ph{cursor:crosshair}.chart .ser{transition:opacity .12s}.chart.hl .ser{opacity:.12}.chart.hl .ser.on{opacity:1}
+.chart.hl .ser.on polyline{stroke-width:4;stroke-opacity:1}.chart.hl .ser.on circle{fill-opacity:1}.chart .pt.cur{r:7}
+details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:var(--muted)}
+details table{margin-top:6px}
+@media (max-width:600px){svg.chart:not(.calib) .tick{font-size:20px}.chart polyline{vector-effect:non-scaling-stroke}
+.legend .lgq{margin-left:0;width:100%}#tip{max-width:220px}}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;line-height:1.4;padding:6px 8px;border-radius:6px;white-space:pre;z-index:10;display:none;max-width:280px}
+
+
+.board .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.board .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.bt{min-width:520px}table.bt td{vertical-align:top}
+.bt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bt .team{font-weight:600}.bt .sub{font-size:12px;color:var(--muted);font-weight:400}.bt .sub.qb{color:var(--warn-ink)}
+.bt .edge.pos{color:var(--ok);font-weight:650}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.tag.edge{background:var(--ok);color:#fff}.tag.wide{background:var(--line);color:var(--ink)}.tag.news{background:var(--warn-bg);color:var(--warn-ink)}
+@media (max-width:600px){table.bt{min-width:0}.bt thead{display:none}
+.bt tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bt tr[hidden]{display:none}
+.bt td,.bt td.num{border:0;padding:0;text-align:left}.bt td:first-child{grid-column:1/-1}.bt td:last-child{grid-column:1/-1}.bt td:empty{display:none}
+.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}.bt .num{white-space:normal}}
+details.how{margin-top:4px}
+.res{font-size:11px;font-weight:600;margin-left:4px}.res.won{color:var(--ok)}.res.lost{color:var(--bad)}
+
+
+.sources .scroll{overflow-x:auto}
+table.st-t{width:100%}.st-t .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.st-t .num.wait{color:var(--warn-ink);font-weight:600}
+.st-t .sg{font-weight:600;display:block}.sources .sub{font-size:12px;color:var(--muted);font-weight:400}
+.recent{list-style:none;margin:0;padding:0}.ri{padding:8px 0;border-bottom:1px solid var(--line)}.ri:last-child{border-bottom:0}
+.rt{font-size:14px}.rt a{color:var(--ink);text-decoration:none}.rt a:hover{text-decoration:underline}
+.rm{margin-top:2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;background:var(--accent);color:#fff}.pill.none{background:var(--line);color:var(--muted)}.pill.wait{background:var(--warn-bg);color:var(--warn-ink)}
+.ri details{margin-top:4px;font-size:13px}.ri summary{cursor:pointer;color:var(--accent)}.ri ul{margin:6px 0 0;padding-left:18px}
+.st.out{color:var(--bad);font-weight:600}.st.doubtful{color:var(--bad)}.st.questionable,.st.limited{color:var(--warn-ink)}.st.available,.st.probable,.st.returning{color:var(--ok)}
+
+</style></head>
+<body><main>
+<h1>Week 15, 2026</h1>
+<div class="head">My forecasts vs. Kalshi and Vegas</div>
+<div class="upd">Published Thu 8:40 PM</div>
+<div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi.</div>
+
+<section class="card">
+  <div class="label">Season progress</div>
+  <div class="pips"><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip"></span><span class="pip"></span></div>
+  <div class="small">6 of 8 weeks graded. Results start to mean something around week 6 to 8.</div>
+</section>
+
+<h2 class="sec">This week's board <span class="small">Tuesday snapshot, Tue 7:00 AM</span></h2>
+<section class="card board">
+  <div class="small">For each game, the side the model likes more than Kalshi does.</div>
+  <details class="how"><summary>How to read the board</summary><div class="small"><b>Edge</b> = model at least 5 points above Kalshi, within 10 of Vegas, bid/ask gap 5¢ or less.  Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team's last game, including a starting quarterback benched by his coach, with weights fit on this project's own results. Where that differs from v1, v1 shows underneath. <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team, next to the Vegas spread ("2 more" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div></details>
+  <div class="chips" role="group" aria-label="Filter games">
+    <button type="button" class="chip on" data-f="edge">Edge (0)</button>
+    <button type="button" class="chip" data-f="flagged">Edge + flagged (0)</button>
+    <button type="button" class="chip" data-f="sec">SEC (0)</button>
+    <button type="button" class="chip" data-f="all">All games (1)</button>
+  </div>
+  <div class="scroll"><table class="bt">
+    <thead><tr><th>Back</th><th class="num">Edge</th><th class="num">Model v5.3</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="The model's win probability as a point spread for the backed team (sd 13.5), under it the Vegas spread">Spread</th><th></th></tr></thead>
+    <tbody><tr data-tag="none" data-sec="0">
+  <td><div class="team">Army </div><div class="sub">vs Navy · Sat 2:00 PM</div></td>
+  <td class="num edge " data-l="Edge">+0</td>
+  <td class="num" data-l="v5.3">47%<div class="sub" title="v1, the ratings alone, before the availability adjustment">v1 53%</div></td>
+  <td class="num" data-l="Kalshi">47%<div class="sub">46¢ / 47¢</div></td>
+  <td class="num" data-l="Vegas">46%<div class="sub">Kalshi 1 higher</div></td>
+  <td class="num" data-l="Spread">+1.5<div class="sub" title="m1-margin, the spread model trained on final scores">m1</div><div class="sub" title="Vegas spread for this team; the gap is model minus Vegas in points">Vegas +1.5</div></td>
+  <td></td>
+</tr></tbody>
+  </table></div>
+  <p class="small empty" hidden>No games pass the filter.</p>
+</section>
+
+<h2 class="sec">Results so far <span class="small">v5.3-fused · 79 graded Tuesday picks</span></h2>
+<div class="tiles">
+    <div class="tile lead"><div class="tl">Model Brier</div><div class="tv">0.174</div><div class="ts">Most accurate so far</div></div>
+    <div class="tile"><div class="tl">Kalshi Brier</div><div class="tv">0.176</div><div class="ts">79 picks</div></div>
+    <div class="tile"><div class="tl">Vegas Brier</div><div class="tv">0.179</div><div class="ts">79 picks</div></div>
+    <div class="tile"><div class="tl">Hypothetical P&amp;L</div><div class="tv">+$1.48</div><div class="ts">10 taker trades · ROI 26.8%</div></div>
+  </div>
+<section class="card">
+  <div class="label">Accuracy by week</div>
+  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added; Kalshi and Vegas (thickest) cover every graded game, v5 and later are drawn in full, older models are faded. Click a name to hide or show its line.</div>
+  <div class="legend toggles" role="group" aria-label="Show or hide lines"><button type="button" class="lg strong" data-k="Kalshi" aria-pressed="true" title="Show or hide Kalshi"><i style="background:var(--s2)"></i>Kalshi</button><button type="button" class="lg strong" data-k="Vegas" aria-pressed="true" title="Show or hide Vegas"><i style="background:var(--s3)"></i>Vegas</button><button type="button" class="lg normal" data-k="v5.3" aria-pressed="true" title="Show or hide v5.3"><i style="background:var(--s1)"></i>v5.3 (from Wk 13)</button><button type="button" class="lg normal" data-k="v5" aria-pressed="true" title="Show or hide v5"><i style="background:var(--s9)"></i>v5 (from Wk 11)</button><button type="button" class="lg normal" data-k="v5.1" aria-pressed="true" title="Show or hide v5.1"><i style="background:var(--s10)"></i>v5.1 (from Wk 12)</button><button type="button" class="lg normal" data-k="v5.2" aria-pressed="true" title="Show or hide v5.2"><i style="background:var(--s1)"></i>v5.2 (from Wk 12)</button><button type="button" class="lg faint" data-k="v3" aria-pressed="true" title="Show or hide v3"><i style="background:var(--s4)"></i>v3 (from Wk 11)</button><button type="button" class="lg faint" data-k="v1" aria-pressed="true" title="Show or hide v1"><i style="background:var(--s5)"></i>v1</button><button type="button" class="lg faint" data-k="v2" aria-pressed="true" title="Show or hide v2"><i style="background:var(--s6)"></i>v2 (from Wk 10)</button><button type="button" class="lg faint" data-k="v4" aria-pressed="true" title="Show or hide v4"><i style="background:var(--s7)"></i>v4 (from Wk 11)</button><button type="button" class="lg faint" data-k="v4.1" aria-pressed="true" title="Show or hide v4.1"><i style="background:var(--s8)"></i>v4.1 (from Wk 11)</button><span class="lgq"><button type="button" class="lgset" data-set="all">All</button><button type="button" class="lgset" data-set="current">Markets + v5</button><button type="button" class="lgset" data-set="read">Markets + v5.3, v3, v1</button></span></div>
+  <svg viewBox="0 0 640 230" role="img" aria-label="Brier score by week, lower is better" class="chart ph"><line x1="52" x2="624" y1="200" y2="200" class="grid"/><text x="44" y="204" class="tick" text-anchor="end">0.160</text><line x1="52" x2="624" y1="137.33333333333337" y2="137.33333333333337" class="grid"/><text x="44" y="141.33333333333337" class="tick" text-anchor="end">0.180</text><line x1="52" x2="624" y1="74.66666666666663" y2="74.66666666666663" class="grid"/><text x="44" y="78.66666666666663" class="tick" text-anchor="end">0.200</text><line x1="52" x2="624" y1="12" y2="12" class="grid"/><text x="44" y="16" class="tick" text-anchor="end">0.220</text><text x="52" y="222" class="tick" text-anchor="middle">Wk 9</text><text x="166.4" y="222" class="tick" text-anchor="middle">Wk 10</text><text x="280.8" y="222" class="tick" text-anchor="middle">Wk 11</text><text x="395.2" y="222" class="tick" text-anchor="middle">Wk 12</text><text x="509.6" y="222" class="tick" text-anchor="middle">Wk 13</text><text x="624" y="222" class="tick" text-anchor="middle">Wk 14</text><line class="xhair" x1="0" x2="0" y1="12" y2="200"/><g class="ser" data-k="v3"><polyline points="280.8,90.9 395.2,158.0 509.6,141.9 624.0,147.4" fill="none" stroke="var(--s4)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="90.94026538850484" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v3 0.195"/><circle cx="395.2" cy="157.9906385277706" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v3 0.173"/><circle cx="509.6" cy="141.91332940274197" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v3 0.179"/><circle cx="624" cy="147.4495325848476" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v3 0.177"/></g><g class="ser" data-k="v1"><polyline points="52.0,177.2 166.4,37.2 280.8,79.9 395.2,104.2 509.6,147.3 624.0,150.5" fill="none" stroke="var(--s5)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="177.22308759586818" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 9
+v1 0.167"/><circle cx="166.4" cy="37.24549433915959" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 10
+v1 0.212"/><circle cx="280.8" cy="79.90982086267405" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v1 0.198"/><circle cx="395.2" cy="104.21665661194433" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v1 0.191"/><circle cx="509.6" cy="147.28948495587636" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v1 0.177"/><circle cx="624" cy="150.46759315262116" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v1 0.176"/></g><g class="ser" data-k="v2"><polyline points="166.4,54.7 280.8,81.7 395.2,108.4 509.6,112.8 624.0,150.5" fill="none" stroke="var(--s6)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="166.4" cy="54.70689344742888" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 10
+v2 0.206"/><circle cx="280.8" cy="81.68485474248818" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v2 0.198"/><circle cx="395.2" cy="108.37441443148313" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v2 0.189"/><circle cx="509.6" cy="112.75063178414351" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v2 0.188"/><circle cx="624" cy="150.46759315262116" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v2 0.176"/></g><g class="ser" data-k="v4"><polyline points="280.8,85.7 395.2,85.6 509.6,135.3 624.0,174.8" fill="none" stroke="var(--s7)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="85.68749545108744" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v4 0.196"/><circle cx="395.2" cy="85.60305182604114" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v4 0.197"/><circle cx="509.6" cy="135.29145051760054" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v4 0.181"/><circle cx="624" cy="174.84303507685277" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v4 0.168"/></g><g class="ser" data-k="v4.1"><polyline points="280.8,93.1 395.2,97.5 509.6,155.5 624.0,197.5" fill="none" stroke="var(--s8)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="93.06043028431836" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v4.1 0.194"/><circle cx="395.2" cy="97.4955461812502" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v4.1 0.193"/><circle cx="509.6" cy="155.52180423657268" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v4.1 0.174"/><circle cx="624" cy="197.47858920200724" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v4.1 0.161"/></g><g class="ser" data-k="Kalshi"><polyline points="52.0,152.5 166.4,64.1 280.8,89.0 395.2,164.5 509.6,147.5 624.0,164.5" fill="none" stroke="var(--s2)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="152.49083333333317" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 9
+Kalshi 0.175"/><circle cx="166.4" cy="64.10051075268808" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 10
+Kalshi 0.203"/><circle cx="280.8" cy="89.03674129353223" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 11
+Kalshi 0.195"/><circle cx="395.2" cy="164.4960101010103" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 12
+Kalshi 0.171"/><circle cx="509.6" cy="147.45082125603875" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 13
+Kalshi 0.177"/><circle cx="624" cy="164.46016666666665" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 14
+Kalshi 0.171"/></g><g class="ser" data-k="Vegas"><polyline points="52.0,152.9 166.4,59.2 280.8,90.3 395.2,165.8 509.6,138.1 624.0,146.3" fill="none" stroke="var(--s3)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="152.87535494335566" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 9
+Vegas 0.175"/><circle cx="166.4" cy="59.23727811373939" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 10
+Vegas 0.205"/><circle cx="280.8" cy="90.31983890794001" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 11
+Vegas 0.195"/><circle cx="395.2" cy="165.78744769568698" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 12
+Vegas 0.171"/><circle cx="509.6" cy="138.0974663575249" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 13
+Vegas 0.180"/><circle cx="624" cy="146.34343239307907" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 14
+Vegas 0.177"/></g><g class="ser" data-k="v5.3"><polyline points="509.6,158.0 624.0,152.3" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="509.6" cy="157.98202882710325" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 13
+v5.3 0.173"/><circle cx="624" cy="152.25313108408224" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 14
+v5.3 0.175"/></g><g class="ser" data-k="v5"><polyline points="280.8,103.3 395.2,148.2 509.6,140.1 624.0,175.2" fill="none" stroke="var(--s9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="103.26579447847821" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 11
+v5 0.191"/><circle cx="395.2" cy="148.24406498242257" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 12
+v5 0.177"/><circle cx="509.6" cy="140.14006262136718" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 13
+v5 0.179"/><circle cx="624" cy="175.19627621975508" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 14
+v5 0.168"/></g><g class="ser" data-k="v5.1"><polyline points="395.2,150.4 509.6,158.0 624.0,152.3" fill="none" stroke="var(--s10)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="395.2" cy="150.36788774679613" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 12
+v5.1 0.176"/><circle cx="509.6" cy="157.98202882710325" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 13
+v5.1 0.173"/><circle cx="624" cy="152.25313108408224" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 14
+v5.1 0.175"/></g><g class="ser" data-k="v5.2"><polyline points="395.2,150.4 509.6,158.0 624.0,152.3" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="395.2" cy="150.36788774679613" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 12
+v5.2 0.176"/><circle cx="509.6" cy="157.98202882710325" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 13
+v5.2 0.173"/><circle cx="624" cy="152.25313108408224" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 14
+v5.2 0.175"/></g></svg>
+  <details><summary>Show table</summary><table><thead><tr><th>Week</th><th>Games</th><th>v5.3</th><th>v3</th><th>v1</th><th>v2</th><th>v4</th><th>v4.1</th><th>v5</th><th>v5.1</th><th>v5.2</th><th>Kalshi</th><th>Vegas</th></tr></thead><tbody><tr><td>Wk 9</td><td>56</td><td>n/a</td><td>n/a</td><td>0.167</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.175</td><td>0.175</td></tr><tr><td>Wk 10</td><td>62</td><td>n/a</td><td>n/a</td><td>0.212</td><td>0.206</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.203</td><td>0.205</td></tr><tr><td>Wk 11</td><td>67</td><td>n/a</td><td>0.195</td><td>0.198</td><td>0.198</td><td>0.196</td><td>0.194</td><td>0.191</td><td>n/a</td><td>n/a</td><td>0.195</td><td>0.195</td></tr><tr><td>Wk 12</td><td>66</td><td>n/a</td><td>0.173</td><td>0.191</td><td>0.189</td><td>0.197</td><td>0.193</td><td>0.177</td><td>0.176</td><td>0.176</td><td>0.171</td><td>0.171</td></tr><tr><td>Wk 13</td><td>69</td><td>0.173</td><td>0.179</td><td>0.177</td><td>0.188</td><td>0.181</td><td>0.174</td><td>0.179</td><td>0.173</td><td>0.173</td><td>0.177</td><td>0.180</td></tr><tr><td>Wk 14</td><td>10</td><td>0.175</td><td>0.177</td><td>0.176</td><td>0.176</td><td>0.168</td><td>0.161</td><td>0.168</td><td>0.175</td><td>0.175</td><td>0.171</td><td>0.177</td></tr></tbody></table></details>
+</section>
+<section class="card">
+  <div class="label">Hypothetical profit</div>
+  <div class="small">Running total if you had bought one contract whenever the model and Kalshi disagreed by 5 points or more.</div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Taker (pay the ask + fee)</span><span><i style="background:var(--s2)"></i>Maker (fill at the bid, not guaranteed)</span></div>
+  <svg viewBox="0 0 640 230" role="img" aria-label="Cumulative hypothetical profit, one contract per trade" class="chart"><line x1="52" x2="624" y1="200" y2="200" class="base"/><text x="44" y="204" class="tick" text-anchor="end">$0</text><line x1="52" x2="624" y1="137.33333333333334" y2="137.33333333333334" class="grid"/><text x="44" y="141.33333333333334" class="tick" text-anchor="end">$1</text><line x1="52" x2="624" y1="74.66666666666667" y2="74.66666666666667" class="grid"/><text x="44" y="78.66666666666667" class="tick" text-anchor="end">$2</text><line x1="52" x2="624" y1="12" y2="12" class="grid"/><text x="44" y="16" class="tick" text-anchor="end">$3</text><text x="52" y="222" class="tick" text-anchor="middle">#1</text><text x="179.11111111111111" y="222" class="tick" text-anchor="middle">#3</text><text x="306.22222222222223" y="222" class="tick" text-anchor="middle">#5</text><text x="433.3333333333333" y="222" class="tick" text-anchor="middle">#7</text><text x="560.4444444444445" y="222" class="tick" text-anchor="middle">#9</text><text x="624" y="222" class="tick" text-anchor="middle">#10</text><line class="xhair" x1="0" x2="0" y1="12" y2="200"/><polyline points="52.0,186.8 115.6,162.4 179.1,122.3 242.7,106.0 306.2,87.8 369.8,64.6 433.3,86.6 496.9,97.2 560.4,87.8 624.0,107.3" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="624" cy="107.25333333333336" r="3.5" fill="var(--s1)" class="ring"/><polyline points="52.0,185.0 115.6,158.0 179.1,116.0 242.7,97.9 306.2,77.8 369.8,52.7 433.3,72.8 496.9,82.2 560.4,71.5 624.0,88.5" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="624" cy="88.45333333333335" r="3.5" fill="var(--s2)" class="ring"/><rect x="20.22222222222222" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#1
+Wk 13 · not Michigan · won
+Taker total +$0.21
+Maker total +$0.24" data-x="52"/><rect x="83.77777777777777" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#2
+Wk 13 · not Illinois · won
+Taker total +$0.60
+Maker total +$0.67" data-x="115.55555555555556"/><rect x="147.33333333333334" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#3
+Wk 13 · Clemson · won
+Taker total +$1.24
+Maker total +$1.34" data-x="179.11111111111111"/><rect x="210.88888888888889" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#4
+Wk 13 · not Maryland · won
+Taker total +$1.50
+Maker total +$1.63" data-x="242.66666666666666"/><rect x="274.44444444444446" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#5
+Wk 13 · not UCLA · won
+Taker total +$1.79
+Maker total +$1.95" data-x="306.22222222222223"/><rect x="338" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#6
+Wk 13 · Michigan State · won
+Taker total +$2.16
+Maker total +$2.35" data-x="369.77777777777777"/><rect x="401.55555555555554" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#7
+Wk 13 · Kansas · lost
+Taker total +$1.81
+Maker total +$2.03" data-x="433.3333333333333"/><rect x="465.11111111111114" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#8
+Wk 13 · not Tennessee · lost
+Taker total +$1.64
+Maker total +$1.88" data-x="496.8888888888889"/><rect x="528.6666666666666" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#9
+Wk 14 · Indiana · won
+Taker total +$1.79
+Maker total +$2.05" data-x="560.4444444444445"/><rect x="592.2222222222222" y="12" width="63.55555555555556" height="188" class="hit" data-tip="#10
+Wk 14 · North Texas · lost
+Taker total +$1.48
+Maker total +$1.78" data-x="624"/></svg>
+  <details><summary>Show table</summary><table><thead><tr><th>Trade</th><th>Pick</th><th>Taker total</th><th>Maker total</th></tr></thead><tbody><tr><td>#1</td><td>Wk 13 · not Michigan · won</td><td>+$0.21</td><td>+$0.24</td></tr><tr><td>#2</td><td>Wk 13 · not Illinois · won</td><td>+$0.60</td><td>+$0.67</td></tr><tr><td>#3</td><td>Wk 13 · Clemson · won</td><td>+$1.24</td><td>+$1.34</td></tr><tr><td>#4</td><td>Wk 13 · not Maryland · won</td><td>+$1.50</td><td>+$1.63</td></tr><tr><td>#5</td><td>Wk 13 · not UCLA · won</td><td>+$1.79</td><td>+$1.95</td></tr><tr><td>#6</td><td>Wk 13 · Michigan State · won</td><td>+$2.16</td><td>+$2.35</td></tr><tr><td>#7</td><td>Wk 13 · Kansas · lost</td><td>+$1.81</td><td>+$2.03</td></tr><tr><td>#8</td><td>Wk 13 · not Tennessee · lost</td><td>+$1.64</td><td>+$1.88</td></tr><tr><td>#9</td><td>Wk 14 · Indiana · won</td><td>+$1.79</td><td>+$2.05</td></tr><tr><td>#10</td><td>Wk 14 · North Texas · lost</td><td>+$1.48</td><td>+$1.78</td></tr></tbody></table></details>
+</section>
+<section class="card">
+  <div class="label">Calibration</div>
+  <div class="small">Each dot is a forecast range. On the diagonal means the model's percentages came true as often as it said. Below the line means overconfident. Bins with few picks bounce around a lot.</div>
+  <svg viewBox="0 0 260 260" role="img" aria-label="Calibration: forecast vs actual win rate" class="chart calib"><line x1="44" x2="248" y1="226" y2="226" class="grid"/><text x="38" y="230" class="tick" text-anchor="end">0%</text><text x="44" y="242" class="tick" text-anchor="middle">0%</text><line x1="44" x2="248" y1="172" y2="172" class="grid"/><text x="38" y="176" class="tick" text-anchor="end">25%</text><text x="95" y="242" class="tick" text-anchor="middle">25%</text><line x1="44" x2="248" y1="118" y2="118" class="grid"/><text x="38" y="122" class="tick" text-anchor="end">50%</text><text x="146" y="242" class="tick" text-anchor="middle">50%</text><line x1="44" x2="248" y1="64" y2="64" class="grid"/><text x="38" y="68" class="tick" text-anchor="end">75%</text><text x="197" y="242" class="tick" text-anchor="middle">75%</text><line x1="44" x2="248" y1="10" y2="10" class="grid"/><text x="38" y="14" class="tick" text-anchor="end">100%</text><text x="248" y="242" class="tick" text-anchor="middle">100%</text><line x1="44" y1="226" x2="248" y2="10" class="ref"/><circle cx="49.81818443705165" cy="226" r="5" fill="var(--s1)" class="ring"/><circle cx="49.81818443705165" cy="226" r="12" class="hitc" data-tip="Model said 0–10%
+Average forecast 2.9%
+Actually won 0.0%
+2 picks"/><circle cx="77.14571980456694" cy="202" r="5" fill="var(--s1)" class="ring"/><circle cx="77.14571980456694" cy="202" r="12" class="hitc" data-tip="Model said 10–20%
+Average forecast 16.2%
+Actually won 11.1%
+9 picks"/><circle cx="99.97762198171206" cy="190" r="5" fill="var(--s1)" class="ring"/><circle cx="99.97762198171206" cy="190" r="12" class="hitc" data-tip="Model said 20–30%
+Average forecast 27.4%
+Actually won 16.7%
+6 picks"/><circle cx="113.69588296348212" cy="208" r="5" fill="var(--s1)" class="ring"/><circle cx="113.69588296348212" cy="208" r="12" class="hitc" data-tip="Model said 30–40%
+Average forecast 34.2%
+Actually won 8.3%
+12 picks"/><circle cx="131.01736683336503" cy="164.28571428571428" r="5" fill="var(--s1)" class="ring"/><circle cx="131.01736683336503" cy="164.28571428571428" r="12" class="hitc" data-tip="Model said 40–50%
+Average forecast 42.7%
+Actually won 28.6%
+7 picks"/><circle cx="160.6632743404718" cy="118" r="5" fill="var(--s1)" class="ring"/><circle cx="160.6632743404718" cy="118" r="12" class="hitc" data-tip="Model said 50–60%
+Average forecast 57.2%
+Actually won 50.0%
+14 picks"/><circle cx="177.10056909139246" cy="53.19999999999999" r="5" fill="var(--s1)" class="ring"/><circle cx="177.10056909139246" cy="53.19999999999999" r="12" class="hitc" data-tip="Model said 60–70%
+Average forecast 65.2%
+Actually won 80.0%
+10 picks"/><circle cx="197.28830399679322" cy="46" r="5" fill="var(--s1)" class="ring"/><circle cx="197.28830399679322" cy="46" r="12" class="hitc" data-tip="Model said 70–80%
+Average forecast 75.1%
+Actually won 83.3%
+6 picks"/><circle cx="220.34075620383106" cy="102.57142857142858" r="5" fill="var(--s1)" class="ring"/><circle cx="220.34075620383106" cy="102.57142857142858" r="12" class="hitc" data-tip="Model said 80–90%
+Average forecast 86.4%
+Actually won 57.1%
+7 picks"/><circle cx="233.81755909251487" cy="10" r="5" fill="var(--s1)" class="ring"/><circle cx="233.81755909251487" cy="10" r="12" class="hitc" data-tip="Model said 90–100%
+Average forecast 93.0%
+Actually won 100.0%
+6 picks"/><text x="146" y="258" class="tick" text-anchor="middle">Model's forecast</text><text transform="translate(10 118) rotate(-90)" class="tick" text-anchor="middle">Actually won</text></svg>
+  <details><summary>Show table</summary><table><thead><tr><th>Forecast range</th><th>Picks</th><th>Avg forecast</th><th>Actually won</th></tr></thead><tbody><tr><td>0–10%</td><td>2</td><td>2.9%</td><td>0.0%</td></tr><tr><td>10–20%</td><td>9</td><td>16.2%</td><td>11.1%</td></tr><tr><td>20–30%</td><td>6</td><td>27.4%</td><td>16.7%</td></tr><tr><td>30–40%</td><td>12</td><td>34.2%</td><td>8.3%</td></tr><tr><td>40–50%</td><td>7</td><td>42.7%</td><td>28.6%</td></tr><tr><td>50–60%</td><td>14</td><td>57.2%</td><td>50.0%</td></tr><tr><td>60–70%</td><td>10</td><td>65.2%</td><td>80.0%</td></tr><tr><td>70–80%</td><td>6</td><td>75.1%</td><td>83.3%</td></tr><tr><td>80–90%</td><td>7</td><td>86.4%</td><td>57.1%</td></tr><tr><td>90–100%</td><td>6</td><td>93.0%</td><td>100.0%</td></tr></tbody></table></details>
+</section>
+
+
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+
+(function(){var tip=document.getElementById('tip');if(!tip)return;
+function hide(){tip.style.display='none';document.querySelectorAll('.xhair').forEach(function(l){l.style.visibility='hidden'});}
+function show(e){var t=e.target.closest&&e.target.closest('[data-tip]');
+if(!t){hide();return;}tip.textContent=t.getAttribute('data-tip');tip.style.display='block';
+var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight-8)y=e.clientY-tip.offsetHeight-14;
+tip.style.left=x+'px';tip.style.top=y+'px';
+var svg=t.ownerSVGElement,xh=svg&&svg.querySelector('.xhair'),dx=t.getAttribute('data-x');
+if(xh&&dx){xh.setAttribute('x1',dx);xh.setAttribute('x2',dx);xh.style.visibility='visible';}}
+document.addEventListener('pointermove',show);document.addEventListener('pointerdown',show);
+document.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')hide()});
+// Point charts: highlight the one line nearest the pointer and show only its value.
+// Legend toggles: click a name to hide/show its line; quick sets; remembered per browser.
+document.querySelectorAll('.legend.toggles').forEach(function(lg){var card=lg.closest('section')||document,svg=card.querySelector('svg.chart.ph');if(!svg)return;
+var KEY='tracker-hidden-lines',hidden={};try{hidden=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+function apply(){lg.querySelectorAll('.lg').forEach(function(b){var off=!!hidden[b.dataset.k];b.classList.toggle('off',off);b.setAttribute('aria-pressed',off?'false':'true')});
+svg.querySelectorAll('.ser[data-k]').forEach(function(g){g.classList.toggle('gone',!!hidden[g.dataset.k])});try{localStorage.setItem(KEY,JSON.stringify(hidden))}catch(e){}}
+lg.querySelectorAll('.lg').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;if(hidden[k])delete hidden[k];else hidden[k]=1;apply()})});
+lg.querySelectorAll('.lgset').forEach(function(b){b.addEventListener('click',function(){var set=b.dataset.set;hidden={};lg.querySelectorAll('.lg').forEach(function(x){var k=x.dataset.k,mkt=k==='Kalshi'||k==='Vegas';
+if(set==='current'&&!mkt&&!/^v([5-9]|dd)/.test(k))hidden[k]=1;if(set==='read'&&!mkt&&['v5.3','v3','v1'].indexOf(k)<0)hidden[k]=1});apply()})});
+apply();});
+document.querySelectorAll('svg.chart.ph').forEach(function(svg){
+function clear(){svg.classList.remove('hl');svg.querySelectorAll('.ser.on').forEach(function(g){g.classList.remove('on')});svg.querySelectorAll('.pt.cur').forEach(function(c){c.classList.remove('cur')});tip.style.display='none';}
+function near(e){e.stopPropagation();var m=svg.getScreenCTM();if(!m)return;var pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;var q=pt.matrixTransform(m.inverse());
+var best=null,bd=1e9;svg.querySelectorAll('.ser:not(.gone) .pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=c}});
+var lim=e.pointerType==='touch'?60:28;if(!best||bd>lim*lim){clear();return;}
+clear();svg.classList.add('hl');best.parentNode.classList.add('on');best.classList.add('cur');
+tip.textContent=best.getAttribute('data-ptip');tip.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight-8)y=e.clientY-tip.offsetHeight-14;tip.style.left=x+'px';tip.style.top=y+'px';}
+svg.addEventListener('pointermove',near);svg.addEventListener('pointerdown',near);
+svg.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')clear()});});
+})();
+
+
+(function(){var card=document.querySelector('.board');if(!card)return;
+var rows=card.querySelectorAll('tbody tr'),empty=card.querySelector('.empty'),key='board-filter';
+function apply(f){var shown=0;rows.forEach(function(r){var t=r.dataset.tag;
+var ok=f==='all'||(f==='edge'&&t==='edge')||(f==='flagged'&&t!=='none')||(f==='sec'&&r.dataset.sec==='1');r.hidden=!ok;if(ok)shown++;});
+empty.hidden=shown>0;card.querySelectorAll('.chip').forEach(function(c){c.classList.toggle('on',c.dataset.f===f)});
+try{localStorage.setItem(key,f)}catch(e){}}
+card.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){apply(c.dataset.f)})});
+var saved='edge';try{saved=localStorage.getItem(key)||'edge'}catch(e){}apply(saved);})();
+
+(function(){var el=document.getElementById('upd');if(!el)return;var at=Date.parse(el.dataset.at);
+function tick(){var m=Math.round((Date.now()-at)/60000);el.textContent='Updated '+(m<1?'just now':m+' min ago');
+if(m>45){el.classList.add('stale');el.textContent+=' (stale: the Mac may be asleep or cron is off)';}}
+tick();setInterval(tick,30000);})();
+</script>
+</body></html>
