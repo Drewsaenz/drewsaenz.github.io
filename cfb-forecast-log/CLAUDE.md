@@ -536,7 +536,7 @@ results only; no warnings, job runs, news sources or auto-refresh) and pushes it
 served by GitHub Pages at https://drewsaenz.github.io/cfb/ (the repo is public, so anyone with the link can see it). It works in a
 dedicated worktree at `data/pages` on `origin/main`, so the checked-out branch is untouched; a page identical to the last one
 pushes nothing. `-- --dry` writes `reports/public.html` only. The page shows model probabilities, Kalshi, Vegas and scores,
-never raw ratings, so no FEI numbers leave the Mac.
+never raw ratings, so no FEI numbers leave the Mac. Under 600px wide the board turns into one card per game and chart labels scale up; tapping a chart point shows its value (the local tracker gets the same layout).
 
 ### `power` (on demand)
 

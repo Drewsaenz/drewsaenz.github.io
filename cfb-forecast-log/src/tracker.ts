@@ -292,7 +292,8 @@ export function renderTracker(s: TrackerState, results: ResultsView | null = nul
   // One line of detail: the failed stage, else the first unfinished one, else the last.
   const focus = s.stages.find((x) => x.status === 'failed') ?? s.stages.find((x) => x.status !== 'done') ?? s.stages[s.stages.length - 1];
   const focusLine = `<div class="focus ${focus.status}"><b>${esc(focus.label)}</b> <span class="state">${word[focus.status]}</span><span class="small"> · ${esc(focus.detail || focus.schedule)}</span></div>`;
-  const pips = Array.from({ length: SEASON_TARGET_WEEKS }, (_, i) => `<span class="pip${i < s.weeksScored ? ' on' : ''}"></span>`).join('');
+  const pipCount = Math.max(SEASON_TARGET_WEEKS, s.weeksScored);
+  const pips = Array.from({ length: pipCount }, (_, i) => `<span class="pip${i < s.weeksScored ? ' on' : ''}"></span>`).join('');
   const warnings = s.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join('');
   const jobs = s.jobs
     .map(
@@ -311,6 +312,7 @@ ${pub ? '' : '<meta http-equiv="refresh" content="300">'}
 @media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+@media (max-width:600px){main{padding:16px 12px 40px}.card{padding:14px}.head{font-size:20px}}
 h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
 .head{font-size:22px;font-weight:650;margin:0 0 4px}
 .upd{color:var(--muted);font-size:13px;margin-bottom:20px}.upd.stale{color:var(--bad)}
@@ -329,7 +331,7 @@ h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
 .focus{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 .label{font-weight:600}.state{font-weight:500;font-size:12px;color:var(--muted);margin-left:4px}
 .active .state{color:var(--accent)}.failed .state{color:var(--bad)}.done .state{color:var(--ok)}
-.pips{display:flex;gap:6px;margin:8px 0 4px}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
+.pips{display:flex;gap:4px;margin:8px 0 4px}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
 .small{font-size:13px;color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td.bad{color:var(--bad);font-weight:600}
 ${RESULTS_CSS}
@@ -338,14 +340,14 @@ ${SOURCES_CSS}
 </style></head>
 <body><main>
 <h1>${esc(title)}</h1>
-<div class="head">${esc(s.headline)}</div>
+<div class="head">${pub ? 'My forecasts vs. Kalshi and Vegas' : esc(s.headline)}</div>
 <div class="upd"${pub ? '' : ` id="upd" data-at="${s.generatedAt}"`}>${pub ? 'Published' : 'Updated'} ${esc(shortTime(s.generatedAt))}</div>
 ${pub ? '<div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi.</div>' : warnings}
-<section class="card"><ol class="steps">${steps}</ol>${focusLine}</section>
+${pub ? '' : `<section class="card"><ol class="steps">${steps}</ol>${focusLine}</section>`}
 <section class="card">
   <div class="label">Season progress</div>
   <div class="pips">${pips}</div>
-  <div class="small">${s.weeksScored} of ${SEASON_TARGET_WEEKS} weeks graded. Results start to mean something around week 6 to 8.</div>
+  <div class="small">${s.weeksScored >= SEASON_TARGET_WEEKS ? `${s.weeksScored} weeks graded.` : `${s.weeksScored} of ${SEASON_TARGET_WEEKS} weeks graded. Results start to mean something around week 6 to 8.`}</div>
 </section>
 ${board && board.rows.length ? renderBoard(board, shortTime) : ''}
 ${results ? renderResults(results) : ''}

@@ -435,19 +435,22 @@ svg.chart{width:100%;height:auto;display:block;margin-top:4px;overflow:visible}s
 .chart.hl .ser.on polyline{stroke-width:4;stroke-opacity:1}.chart.hl .ser.on circle{fill-opacity:1}.chart .pt.cur{r:7}
 details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:var(--muted)}
 details table{margin-top:6px}
+@media (max-width:600px){svg.chart:not(.calib) .tick{font-size:20px}.chart polyline{vector-effect:non-scaling-stroke}
+.legend .lgq{margin-left:0;width:100%}#tip{max-width:220px}}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;line-height:1.4;padding:6px 8px;border-radius:6px;white-space:pre;z-index:10;display:none;max-width:280px}
 `;
 
 export const RESULTS_JS = `
 (function(){var tip=document.getElementById('tip');if(!tip)return;
 function hide(){tip.style.display='none';document.querySelectorAll('.xhair').forEach(function(l){l.style.visibility='hidden'});}
-document.addEventListener('pointermove',function(e){var t=e.target.closest&&e.target.closest('[data-tip]');
+function show(e){var t=e.target.closest&&e.target.closest('[data-tip]');
 if(!t){hide();return;}tip.textContent=t.getAttribute('data-tip');tip.style.display='block';
 var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight-8)y=e.clientY-tip.offsetHeight-14;
 tip.style.left=x+'px';tip.style.top=y+'px';
 var svg=t.ownerSVGElement,xh=svg&&svg.querySelector('.xhair'),dx=t.getAttribute('data-x');
-if(xh&&dx){xh.setAttribute('x1',dx);xh.setAttribute('x2',dx);xh.style.visibility='visible';}});
-document.addEventListener('pointerleave',hide);
+if(xh&&dx){xh.setAttribute('x1',dx);xh.setAttribute('x2',dx);xh.style.visibility='visible';}}
+document.addEventListener('pointermove',show);document.addEventListener('pointerdown',show);
+document.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')hide()});
 // Point charts: highlight the one line nearest the pointer and show only its value.
 // Legend toggles: click a name to hide/show its line; quick sets; remembered per browser.
 document.querySelectorAll('.legend.toggles').forEach(function(lg){var card=lg.closest('section')||document,svg=card.querySelector('svg.chart.ph');if(!svg)return;
@@ -460,11 +463,12 @@ if(set==='current'&&!mkt&&!/^v([5-9]|\d\d)/.test(k))hidden[k]=1;if(set==='read'&
 apply();});
 document.querySelectorAll('svg.chart.ph').forEach(function(svg){
 function clear(){svg.classList.remove('hl');svg.querySelectorAll('.ser.on').forEach(function(g){g.classList.remove('on')});svg.querySelectorAll('.pt.cur').forEach(function(c){c.classList.remove('cur')});tip.style.display='none';}
-svg.addEventListener('pointermove',function(e){e.stopPropagation();var m=svg.getScreenCTM();if(!m)return;var pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;var q=pt.matrixTransform(m.inverse());
+function near(e){e.stopPropagation();var m=svg.getScreenCTM();if(!m)return;var pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;var q=pt.matrixTransform(m.inverse());
 var best=null,bd=1e9;svg.querySelectorAll('.ser:not(.gone) .pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=c}});
-if(!best||bd>28*28){clear();return;}
+var lim=e.pointerType==='touch'?60:28;if(!best||bd>lim*lim){clear();return;}
 clear();svg.classList.add('hl');best.parentNode.classList.add('on');best.classList.add('cur');
-tip.textContent=best.getAttribute('data-ptip');tip.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight-8)y=e.clientY-tip.offsetHeight-14;tip.style.left=x+'px';tip.style.top=y+'px';});
-svg.addEventListener('pointerleave',clear);});
+tip.textContent=best.getAttribute('data-ptip');tip.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight-8)y=e.clientY-tip.offsetHeight-14;tip.style.left=x+'px';tip.style.top=y+'px';}
+svg.addEventListener('pointermove',near);svg.addEventListener('pointerdown',near);
+svg.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')clear()});});
 })();
 `;

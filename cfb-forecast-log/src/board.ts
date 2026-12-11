@@ -191,7 +191,7 @@ const TAG: Record<BoardTag, { label: string; title: string }> = {
 function spreadCell(r: BoardRow): string {
   const main = r.m1_line ?? r.model_line;
   const who = r.m1_line === null ? '' : `<div class="sub" title="m1-margin, the spread model trained on final scores">m1</div>`;
-  const vegas = r.vegas_line === null ? 'no line' : `Vegas ${fmtLine(r.vegas_line)}${Math.abs(main - r.vegas_line) >= 0.5 ? ` · ${Math.abs(main - r.vegas_line)} ${main < r.vegas_line ? 'more' : 'less'}` : ''}`;
+  const vegas = r.vegas_line === null ? 'no line' : `Vegas ${fmtLine(r.vegas_line)}${Math.abs(main - r.vegas_line) >= 0.5 ? ` · ${Math.round(Math.abs(main - r.vegas_line) * 10) / 10} ${main < r.vegas_line ? 'more' : 'less'}` : ''}`;
   return `${fmtLine(main)}${who}<div class="sub" title="Vegas spread for this team; the gap is model minus Vegas in points">${vegas}</div>`;
 }
 
@@ -216,11 +216,11 @@ export function renderBoard(b: BoardView, fmtTime: (iso: string) => string): str
       const gap = r.vegas === null ? '' : r.kalshi - r.vegas;
       return `<tr data-tag="${r.tag}" data-sec="${isSecGame(r) ? 1 : 0}">
   <td><div class="team">${esc(r.team)} ${result}</div><div class="sub">vs ${esc(r.opponent)} · ${esc(fmtTime(r.kickoff_utc))}</div>${qb}</td>
-  <td class="num edge ${r.edge >= b.edge_min ? 'pos' : ''}">${r.edge >= 0 ? '+' : '−'}${Math.round(Math.abs(r.edge) * 100)}</td>
-  <td class="num">${p2(r.model)}${v1note}</td>
-  <td class="num">${p2(r.kalshi)}<div class="sub">${r.bid ?? '—'}¢ / ${r.ask ?? '—'}¢</div></td>
-  <td class="num">${p2(r.vegas)}${gap === '' ? '' : `<div class="sub">${Math.round(Math.abs(gap) * 100) === 0 ? 'same as Kalshi' : `Kalshi ${Math.round(Math.abs(gap) * 100)} ${gap > 0 ? 'higher' : 'lower'}`}</div>`}</td>
-  <td class="num">${spreadCell(r)}</td>
+  <td class="num edge ${r.edge >= b.edge_min ? 'pos' : ''}" data-l="Edge">${r.edge >= 0 ? '+' : '−'}${Math.round(Math.abs(r.edge) * 100)}</td>
+  <td class="num" data-l="${modelLabel.replace('Model ', '')}">${p2(r.model)}${v1note}</td>
+  <td class="num" data-l="Kalshi">${p2(r.kalshi)}<div class="sub">${r.bid ?? '—'}¢ / ${r.ask ?? '—'}¢</div></td>
+  <td class="num" data-l="Vegas">${p2(r.vegas)}${gap === '' ? '' : `<div class="sub">${Math.round(Math.abs(gap) * 100) === 0 ? 'same as Kalshi' : `Kalshi ${Math.round(Math.abs(gap) * 100)} ${gap > 0 ? 'higher' : 'lower'}`}</div>`}</td>
+  <td class="num" data-l="Spread">${spreadCell(r)}</td>
   <td>${tag}</td>
 </tr>`;
     })
@@ -228,7 +228,8 @@ export function renderBoard(b: BoardView, fmtTime: (iso: string) => string): str
   return `
 <h2 class="sec">This week's board <span class="small">${esc(source)}</span></h2>
 <section class="card board">
-  <div class="small">For each game, the side the model likes more than Kalshi does. <b>Edge</b> = model at least ${Math.round(b.edge_min * 100)} points above Kalshi, within ${Math.round(b.news_gap_min * 100)} of Vegas, bid/ask gap ${WIDE_SPREAD_CENTS}¢ or less. ${hasV53 ? ' Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, including a starting quarterback benched by his coach, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV51 ? ' Model is v5.1: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV5 ? ' Model is v5: the Vegas line blended with the v1 ratings and the injury report, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV41 ? ' Model is v4.1: the v1 ratings adjusted for injuries and coaching changes, using the official availability report where one exists and only news two outlets agree on. Where that changed the number, v1 shows underneath.' : hasV4 ? ' Model is v4: the v1 ratings adjusted for each team\'s injuries and coaching changes. Where that changed the number, v1 shows underneath.' : hasV2 ? ' Model is v2: v1 plus the QB adjustment. Where a QB injury changed the number, v1 shows underneath.' : ''} <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team,, next to the Vegas spread (\"2 more\" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div>
+  <div class="small">For each game, the side the model likes more than Kalshi does.</div>
+  <details class="how"><summary>How to read the board</summary><div class="small"><b>Edge</b> = model at least ${Math.round(b.edge_min * 100)} points above Kalshi, within ${Math.round(b.news_gap_min * 100)} of Vegas, bid/ask gap ${WIDE_SPREAD_CENTS}¢ or less. ${hasV53 ? ' Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, including a starting quarterback benched by his coach, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV51 ? ' Model is v5.1: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV5 ? ' Model is v5: the Vegas line blended with the v1 ratings and the injury report, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV41 ? ' Model is v4.1: the v1 ratings adjusted for injuries and coaching changes, using the official availability report where one exists and only news two outlets agree on. Where that changed the number, v1 shows underneath.' : hasV4 ? ' Model is v4: the v1 ratings adjusted for each team\'s injuries and coaching changes. Where that changed the number, v1 shows underneath.' : hasV2 ? ' Model is v2: v1 plus the QB adjustment. Where a QB injury changed the number, v1 shows underneath.' : ''} <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team, next to the Vegas spread (\"2 more\" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div></details>
   <div class="chips" role="group" aria-label="Filter games">
     <button type="button" class="chip on" data-f="edge">Edge (${counts.edge})</button>
     <button type="button" class="chip" data-f="flagged">Edge + flagged (${counts.edge + counts.wide + counts.news})</button>
@@ -254,6 +255,11 @@ table.bt{min-width:520px}table.bt td{vertical-align:top}
 .bt .edge.pos{color:var(--ok);font-weight:650}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .tag.edge{background:var(--ok);color:#fff}.tag.wide{background:var(--line);color:var(--ink)}.tag.news{background:var(--warn-bg);color:var(--warn-ink)}
+@media (max-width:600px){table.bt{min-width:0}.bt thead{display:none}
+.bt tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bt tr[hidden]{display:none}
+.bt td,.bt td.num{border:0;padding:0;text-align:left}.bt td:first-child{grid-column:1/-1}.bt td:last-child{grid-column:1/-1}.bt td:empty{display:none}
+.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}.bt .num{white-space:normal}}
+details.how{margin-top:4px}
 .res{font-size:11px;font-weight:600;margin-left:4px}.res.won{color:var(--ok)}.res.lost{color:var(--bad)}
 `;
 
