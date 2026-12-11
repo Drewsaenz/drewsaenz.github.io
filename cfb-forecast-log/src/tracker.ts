@@ -342,7 +342,7 @@ ${SOURCES_CSS}
 <h1>${esc(title)}</h1>
 <div class="head">${pub ? 'My forecasts vs. Kalshi and Vegas' : esc(s.headline)}</div>
 <div class="upd"${pub ? '' : ` id="upd" data-at="${s.generatedAt}"`}>${pub ? 'Published' : 'Updated'} ${esc(shortTime(s.generatedAt))}</div>
-${pub ? '<div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi.</div>' : warnings}
+${pub ? '<div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi. <a href="data/index.json">Data feed (JSON)</a></div>' : warnings}
 ${pub ? '' : `<section class="card"><ol class="steps">${steps}</ol>${focusLine}</section>`}
 <section class="card">
   <div class="label">Season progress</div>

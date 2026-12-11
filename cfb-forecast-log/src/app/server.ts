@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { openDb } from '../db';
+import { loadEnv } from '../env';
+import { buildFeed } from '../feed';
 import { DATA_DIR, REPORTS_DIR } from '../paths';
 import { currentBoardWeek, gameDetail, gamesForWeek, health, picksView, recentNews } from './data';
 import { APP_HTML } from './page';
@@ -84,6 +86,26 @@ export function sameOrigin(origin: string | undefined, host: string | undefined)
   }
 }
 
+/**
+ * Who may run actions. Requests through `tailscale serve` carry the viewer's Tailscale login
+ * (Tailscale-User-Login; serve drops any copy the client sends) and X-Forwarded-For. Owner =
+ * a login listed in APP_OWNERS (comma-separated, set in .env), or a direct request on the Mac
+ * itself (no proxy headers). Everyone else, including people the Mac is shared with, is view-only.
+ */
+export function viewer(headers: http.IncomingHttpHeaders, owners: string[]): { login: string | null; owner: boolean } {
+  const raw = headers['tailscale-user-login'];
+  const login = typeof raw === 'string' && raw ? raw.toLowerCase() : null;
+  if (login) return { login, owner: owners.includes(login) };
+  const proxied = !!(headers['x-forwarded-for'] || headers['x-forwarded-host'] || headers['x-forwarded-proto']);
+  return { login: null, owner: !proxied };
+}
+
+export function ownersFromEnv(value = process.env.APP_OWNERS ?? ''): string[] {
+  return value.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+
+const FEED_FILES = new Set(['index.json', 'games.json', 'forecasts.json', 'spreads.json', 'results.json', 'facts.json']);
+
 function check(cmd: string, args: string[]): Promise<string | null> {
   return new Promise((resolve) => execFile(cmd, args, { timeout: 3000 }, (err, stdout) => resolve(err ? null : stdout)));
 }
@@ -94,14 +116,23 @@ function send(res: http.ServerResponse, status: number, body: string, type = 'ap
 }
 const json = (res: http.ServerResponse, value: unknown, status = 200) => send(res, status, JSON.stringify(value));
 
-export function createServer(): http.Server {
+export function createServer(owners: string[] = ownersFromEnv()): http.Server {
   const db = openDb();
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
+      const who = viewer(req.headers, owners);
       // Only same-origin browser requests may start an action (blocks other web pages from posting here).
       if (req.method === 'POST') {
         if (!sameOrigin(req.headers.origin, req.headers.host)) return json(res, { error: 'cross-origin request refused' }, 403);
+        if (!who.owner) return json(res, { error: 'view-only: actions run only for the owner' }, 403);
+      }
+      if (req.method === 'GET' && url.pathname === '/api/whoami') return json(res, who);
+      if (req.method === 'GET' && (url.pathname === '/api/feed' || url.pathname === '/api/feed/')) return json(res, buildFeed(db, { includePrivate: true })['index.json']);
+      if (req.method === 'GET' && url.pathname.startsWith('/api/feed/')) {
+        const name = url.pathname.slice('/api/feed/'.length);
+        if (!FEED_FILES.has(name)) return json(res, { error: 'unknown feed file', files: [...FEED_FILES] }, 404);
+        return json(res, buildFeed(db, { includePrivate: true })[name]);
       }
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, APP_HTML, 'text/html');
       if (req.method === 'GET' && url.pathname === '/tracker') {
@@ -130,7 +161,7 @@ export function createServer(): http.Server {
         const caf = await check('pgrep', ['-x', 'caffeinate']);
         const cron = await check('crontab', ['-l']);
         const cronLines = cron === null ? null : cron.split('\n').filter((l) => /npm run -s /.test(l) && !l.trim().startsWith('#')).length;
-        return json(res, { ...health(db, log, caf === null ? false : caf.trim().length > 0, cronLines), actions: Object.fromEntries(Object.entries(ACTIONS).map(([k, v]) => [k, v.label])), running });
+        return json(res, { ...health(db, log, caf === null ? false : caf.trim().length > 0, cronLines), actions: who.owner ? Object.fromEntries(Object.entries(ACTIONS).map(([k, v]) => [k, v.label])) : {}, viewer: who, running });
       }
       if (req.method === 'POST' && url.pathname.startsWith('/api/run/')) {
         const name = url.pathname.slice('/api/run/'.length);
@@ -148,5 +179,6 @@ export function createServer(): http.Server {
 }
 
 if (require.main === module) {
+  loadEnv();
   createServer().listen(PORT, '127.0.0.1', () => console.log(`cfb-forecast-log app: http://localhost:${PORT}  (Ctrl-C to stop)`));
 }

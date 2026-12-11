@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openDb, upsertGames, upsertMarkets } from '../src/db';
 import { currentBoardWeek, gameDetail, gamesForWeek, health, recentNews } from '../src/app/data';
-import { ACTIONS, sameOrigin } from '../src/app/server';
+import { ACTIONS, ownersFromEnv, sameOrigin, viewer } from '../src/app/server';
 import { game } from './helpers';
 
 function seed() {
@@ -63,4 +63,14 @@ test('actions accept only POSTs from the page\'s own host', () => {
   assert.ok(sameOrigin('https://drews-mac.tail1234.ts.net', 'drews-mac.tail1234.ts.net'));
   assert.ok(!sameOrigin('https://evil.example', 'localhost:3300'));
   assert.ok(!sameOrigin('http://localhost:3300', undefined));
+});
+
+test('only the owner may run actions; shared Tailscale viewers and unknown proxied requests are view-only', () => {
+  const owners = ownersFromEnv(' Drew@Example.com ,other@x.io');
+  assert.deepEqual(owners, ['drew@example.com', 'other@x.io']);
+  assert.deepEqual(viewer({ host: 'localhost:3300' }, owners), { login: null, owner: true });
+  assert.deepEqual(viewer({ 'tailscale-user-login': 'DREW@example.com', 'x-forwarded-for': '100.1.2.3' }, owners), { login: 'drew@example.com', owner: true });
+  assert.deepEqual(viewer({ 'tailscale-user-login': 'nick@example.com', 'x-forwarded-for': '100.1.2.4' }, owners), { login: 'nick@example.com', owner: false });
+  assert.equal(viewer({ 'x-forwarded-for': '100.1.2.4' }, owners).owner, false);
+  assert.equal(viewer({ 'tailscale-user-login': 'drew@example.com' }, []).owner, false);
 });

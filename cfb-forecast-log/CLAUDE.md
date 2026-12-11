@@ -523,7 +523,7 @@ Tabs: Board (the tracker page), Games (every model, Kalshi and Vegas at each sna
 game's availability news), News (facts by team, recaps hidden, SEC filter), Health & actions (job runs from
 data/jobs.log, caffeinate and cron checks, counts). Its only actions are the fixed npm/git commands in `ACTIONS`
 (preview = ratings + snapshot:manual + tracker; grade = resolve + tracker; tracker; git pull --ff-only), one at
-a time, POSTs from other origins refused. It writes nothing itself and has no order or Kalshi-auth code.
+a time, POSTs from other origins refused, and only for the owner (see Data feed: view-only sharing). It writes nothing itself and has no order or Kalshi-auth code.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet
 only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Two crontab `@reboot` lines (added 2026-11-30;
 there were none before, whatever this file said) start `caffeinate -is` and `npm run -s app` (output to `data/app.log`)
@@ -537,6 +537,24 @@ served by GitHub Pages at https://drewsaenz.github.io/cfb/ (the repo is public, 
 dedicated worktree at `data/pages` on `origin/main`, so the checked-out branch is untouched; a page identical to the last one
 pushes nothing. `-- --dry` writes `reports/public.html` only. The page shows model probabilities, Kalshi, Vegas and scores,
 never raw ratings, so no FEI numbers leave the Mac. Under 600px wide the board turns into one card per game and chart labels scale up; tapping a chart point shows its value (the local tracker gets the same layout).
+
+### Data feed (`src/feed.ts`, 2026-12-11, for Drew's friend Nick)
+
+JSON for other people's code. Tables are columnar (`{ columns, rows }`); manual rows left out; probabilities rounded to 4 places.
+
+- **Public**, written by `npm run publish` to `cfb/data/` on the site: `index.json` (what each file is, models and when each
+  started), `games.json`, `forecasts.json` (every scheduled row with yes_team, Kalshi bid/ask, Vegas, outcome, void_reason),
+  `spreads.json` (m1), `results.json` (Brier/log loss per model and kind, season and by week, one market per game, no voids).
+  https://drewsaenz.github.io/cfb/data/index.json. Publish skips the push when only timestamps would change.
+- **Private**, Forecast Desk `/api/feed/<file>` (live, same files) plus `facts.json`: the last 60 days of `news_facts` (team,
+  player, status, game_ref, role, source channel and title, the one-line detail). Never published.
+- Never in either: raw ratings (FEI terms), transcript or article text beyond a fact's detail, keys, the OTF cookie.
+
+**View-only sharing.** `viewer()` in `src/app/server.ts`: requests through `tailscale serve` carry `Tailscale-User-Login` and
+`X-Forwarded-For`. Actions (POST /api/run/*) are allowed only for a login in `APP_OWNERS` (comma-separated, in `.env`; the app
+loads `.env` at start) or a direct request on the Mac (no proxy headers). Anyone else, including people the Mac is shared with
+in the Tailscale admin console, sees every tab and the feed but no action buttons (POST refused 403). The Health tab shows the
+Tailscale login it sees, which is the value for `APP_OWNERS`. Until `APP_OWNERS` is set, Drew's phone is view-only too.
 
 ### `power` (on demand)
 

@@ -185,6 +185,8 @@ document.getElementById('jobs').innerHTML='<tr><th>Job</th><th>Last success</th>
 return '<tr><td><span class="dot '+(bad?'bad':j.lastDone?'ok':'')+'"></span>'+esc(j.job)+'</td><td>'+(j.lastDone?ago(j.lastDone)+'<div class="small">'+t(j.lastDone)+'</div>':'—')+'</td><td>'+(j.lastFailed?ago(j.lastFailed)+'<div class="small">'+t(j.lastFailed)+'</div>':'—')+'</td></tr>'}).join('');
 var a=document.getElementById('actions');a.innerHTML=Object.keys(h.actions).map(function(k,i){return '<button class="btn'+(i===0?' primary':'')+'" data-a="'+k+'">'+esc(h.actions[k])+'</button>'}).join('');
 a.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){start(b.dataset.a)})});
+var v=h.viewer||{owner:true,login:null};
+a.insertAdjacentHTML('beforeend','<div class="small" style="flex-basis:100%;margin-top:6px">'+(v.owner?'':'<b>View only.</b> Actions run only for the owner. ')+(v.login?'Signed in through Tailscale as '+esc(v.login)+'. ':'')+'Data feed (JSON): <a href="/api/feed">/api/feed</a> lists the files.</div>');
 showRun(h.running)})}
 function start(name){fetch('/api/run/'+name,{method:'POST'}).then(function(r){return r.json()}).then(function(r){if(r.error){alert(r.error);return}showRun(r)})}
 function showRun(r){var out=document.getElementById('out'),btns=document.querySelectorAll('#actions button');
