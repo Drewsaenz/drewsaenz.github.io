@@ -33,6 +33,8 @@ import { clamp, sigmoid } from '../util/math';
 import { logit } from './v3';
 
 export const MODEL_V5_FILE = 'model-v5.json';
+/** v6-fused: the same formula, refit one row per game with no intercept, on the v4.4 injury layer (scripts/v6.ts). */
+export const MODEL_V6_FILE = 'model-v6.json';
 
 const Coefs = z.object({ a0: z.number(), a: z.number(), b: z.number(), c: z.number() });
 
@@ -49,6 +51,11 @@ export const ModelV5ConfigSchema = z.object({
   min_injury_rows: z.number().int().nonnegative().default(100),
   fade: z.object({ full_hours: z.number().positive(), zero_hours: z.number().nonnegative() }),
   clamp: z.tuple([z.number(), z.number()]),
+  /**
+   * v6+: no intercept (a0 fixed at 0) and v1 read as the mean of the two mirror
+   * markets' logits (symmetricV1), so a game's two markets sum to 1. Absent = v5 to v5.3.
+   */
+  symmetric: z.literal(true).optional(),
   fit_summary: z.record(z.string(), z.unknown()).optional(),
   _note: z.string().optional(),
 });
@@ -56,6 +63,15 @@ export type ModelV5Config = z.infer<typeof ModelV5ConfigSchema>;
 
 export function loadModelV5Config(file = MODEL_V5_FILE): ModelV5Config {
   return ModelV5ConfigSchema.parse(JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, file), 'utf8')));
+}
+
+/**
+ * v1 for the yes side with the mirror market folded in: v1 scores each market on
+ * its own and the two sides of a game sum to about 0.9935, not 1 (its fitted
+ * intercepts). The mean of the two logits is the same on both tickers.
+ */
+export function symmetricV1(pYes: number, pNo: number | null): number {
+  return pNo === null ? pYes : sigmoid((logit(pYes) - logit(pNo)) / 2);
 }
 
 export function assertV5Fitted(cfg: ModelV5Config): void {
@@ -98,6 +114,8 @@ export interface V5Sample {
   y: 0 | 1;
   /** Fold key for leave-one-group-out, e.g. "2026-10". */
   group: string;
+  /** Sample weight; 1 when absent. */
+  w?: number;
 }
 
 /**
@@ -105,7 +123,7 @@ export interface V5Sample {
  *   sum log loss + (priorWeight / 2) * sum_i (w_i - prior_i)^2
  * by Newton's method. Any number of features; the first is the intercept.
  */
-export function fitRidgeLogistic(samples: { f: number[]; y: 0 | 1 }[], prior: number[], priorWeight: number, opts: { fixed?: number[]; maxIter?: number } = {}): number[] {
+export function fitRidgeLogistic(samples: { f: number[]; y: 0 | 1; w?: number }[], prior: number[], priorWeight: number, opts: { fixed?: number[]; maxIter?: number } = {}): number[] {
   const maxIter = opts.maxIter ?? 100;
   const fixed = new Set(opts.fixed ?? []);
   if (samples.length < 20) throw new Error(`fitRidgeLogistic: need at least 20 samples, got ${samples.length}`);
@@ -117,8 +135,9 @@ export function fitRidgeLogistic(samples: { f: number[]; y: 0 | 1 }[], prior: nu
     for (let i = 0; i < n; i++) g[i] += priorWeight * (w[i] - prior[i]);
     for (const s of samples) {
       const p = sigmoid(dot(w, s.f));
-      const r = p - s.y;
-      const wgt = p * (1 - p);
+      const sw = s.w ?? 1; // sample weight (v6: a game's snapshots share a weight of 1)
+      const r = sw * (p - s.y);
+      const wgt = sw * p * (1 - p);
       for (let i = 0; i < n; i++) {
         g[i] += r * s.f[i];
         for (let j = 0; j < n; j++) H[i][j] += wgt * s.f[i] * s.f[j];
@@ -158,10 +177,14 @@ function solve(A: number[][], b: number[]): number[] {
   return M.map((row, i) => row[n] / row[i]);
 }
 
-export function brierOf(samples: { f: number[]; y: 0 | 1 }[], w: number[]): number {
+export function brierOf(samples: { f: number[]; y: 0 | 1; w?: number }[], w: number[]): number {
   let b = 0;
-  for (const s of samples) b += (sigmoid(dot(w, s.f)) - s.y) ** 2;
-  return b / samples.length;
+  let n = 0;
+  for (const s of samples) {
+    b += (s.w ?? 1) * (sigmoid(dot(w, s.f)) - s.y) ** 2;
+    n += s.w ?? 1;
+  }
+  return b / n;
 }
 
 /** Leave-one-group-out: fit on every other group, score the held-out one; returns the pooled Brier. */
@@ -175,8 +198,9 @@ export function crossValidate(samples: V5Sample[], prior: number[], priorWeight:
     if (train.length < 20 || test.length === 0) continue;
     const w = fitRidgeLogistic(train, prior, priorWeight, { fixed });
     const b = brierOf(test, w);
-    folds[g] = { n: test.length, brier: b };
-    total += b * test.length;
+    const size = test.reduce((a, s) => a + (s.w ?? 1), 0);
+    folds[g] = { n: size, brier: b };
+    total += b * size;
   }
   const n = Object.values(folds).reduce((a, f) => a + f.n, 0);
   return { brier: n ? total / n : NaN, folds };

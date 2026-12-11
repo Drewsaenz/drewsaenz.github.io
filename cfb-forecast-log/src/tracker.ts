@@ -43,7 +43,7 @@ export interface TrackerState {
   jobs: JobRun[];
 }
 
-const JOBS = ['ratings', 'snapshot:tuesday', 'snapshot:report', 'snapshot:pregame', 'resolve', 'report', 'news:extract', 'news:availability'];
+const JOBS = ['ratings', 'snapshot:tuesday', 'snapshot:report', 'snapshot:friday', 'snapshot:pregame', 'resolve', 'report', 'news:extract', 'news:availability'];
 /** Jobs that run many times a day: one bad run is noise, a run of them is an outage (a dead API key, a changed page). */
 const FREQUENT_JOBS = new Set(['news:extract', 'news:availability']);
 const FREQUENT_FAIL_STREAK = 3;
@@ -198,7 +198,7 @@ export function collectState(db: Db, now: Date, logText: string, report: { file:
   stages[1].status = tues.length > 0 ? 'done' : 'pending';
   stages[1].detail = tues.length > 0 ? `${new Set(tues.map((x) => x.ticker)).size} markets · ${shortTime(tues[0].snapshot_utc)}` : 'Not logged yet';
 
-  // 3. Pregame snapshots, counted per game. Tue/Wed games are outside the Thu-Sat schedule.
+  // 3. Pregame snapshots, counted per game. The pregame check runs every day (bowls are played all week).
   const games = new Map<number, { kickoff: string; pregame: boolean }>();
   for (const x of rows) {
     const g = games.get(x.game_id) ?? { kickoff: x.kickoff_utc, pregame: false };
@@ -208,12 +208,8 @@ export function collectState(db: Db, now: Date, logText: string, report: { file:
   let captured = 0;
   let missed = 0;
   let upcoming = 0;
-  let offSchedule = 0;
   for (const g of games.values()) {
-    const day = chicago(g.kickoff, { weekday: 'short' });
-    const scheduled = day === 'Thu' || day === 'Fri' || day === 'Sat';
     if (g.pregame) captured += 1;
-    else if (!scheduled) offSchedule += 1;
     else if (Date.parse(g.kickoff) <= nowMs) missed += 1;
     else upcoming += 1;
   }
@@ -222,15 +218,13 @@ export function collectState(db: Db, now: Date, logText: string, report: { file:
   stages[2].detail =
     `${captured} of ${inScope} games captured` +
     (missed > 0 ? ` · ${missed} missed` : '') +
-    (upcoming > 0 ? ` · ${upcoming} to go` : '') +
-    (offSchedule > 0 ? ` · ${offSchedule} Tue/Wed not tracked` : '');
-  if (missed > 0) warnings.push(`${missed} game(s) kicked off without a pregame snapshot. The Mac was probably asleep during their window.`);
+    (upcoming > 0 ? ` · ${upcoming} to go` : '');
+  if (missed > 0) warnings.push(`${missed} game(s) kicked off without a pregame snapshot: the pregame job failed or did not run during their window. Check data/jobs.log.`);
 
-  // Stalled pregame runs during the Thu-Sat window.
-  const today = chicago(generatedAt, { weekday: 'short' });
+  // Stalled pregame runs while games are still to come.
   const pre = jobs.find((j) => j.job === 'snapshot:pregame')!;
   const lastPre = [pre.lastDone, pre.lastFailed].filter(Boolean).sort().pop();
-  if ((today === 'Thu' || today === 'Fri' || today === 'Sat') && upcoming > 0) {
+  if (upcoming > 0) {
     const ageMin = lastPre ? (nowMs - Date.parse(lastPre)) / 60_000 : Infinity;
     if (ageMin > STALE_PREGAME_MIN) {
       warnings.push(
@@ -275,7 +269,7 @@ function baseStages(): Stage[] {
   return [
     { key: 'ratings', label: 'Ratings pulled', schedule: 'Tue 6:00 AM', status: 'pending', detail: '' },
     { key: 'tuesday', label: 'Predictions logged', schedule: 'Tue 7:00 AM', status: 'pending', detail: '' },
-    { key: 'pregame', label: 'Pregame checks', schedule: 'Thu–Sat, every 30 min', status: 'pending', detail: '' },
+    { key: 'pregame', label: 'Pregame checks', schedule: 'Every day, every 30 min', status: 'pending', detail: '' },
     { key: 'results', label: 'Games graded', schedule: 'Sun & Mon 6:00 AM', status: 'pending', detail: '' },
     { key: 'report', label: 'Report ready', schedule: 'Mon 6:30 AM', status: 'pending', detail: '' },
   ];

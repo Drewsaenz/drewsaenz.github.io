@@ -75,3 +75,40 @@ test('mapMarketsToGames skips a market dated after the last scheduled game, with
   const early = { ...fixture.markets[0], ticker: 'KXNCAAFGAME-25OCT11TEXOU-TEX' } as KalshiMarket;
   assert.throws(() => mapMarketsToGames([early], games, {}), /matched 0/);
 });
+
+test('mapMarketsToGames skips a later-week market CFBD has not scheduled yet, but not a bad name or one inside the week', () => {
+  // Week 13 ends Oct 25; Army-Navy-style game later in December keeps the schedule's last game far out.
+  const games = [
+    game({ game_id: 1, week: 13, home_team: 'Oklahoma', away_team: 'Texas', kickoff_utc: '2025-10-25T19:30:00Z' }),
+    game({ game_id: 2, week: 15, home_team: 'Navy', away_team: 'Army', kickoff_utc: '2025-12-13T20:00:00Z' }),
+  ];
+  const weekEnd = Date.parse('2025-10-25T19:30:00Z');
+  const title = { ...fixture.markets[0], ticker: 'KXNCAAFGAME-25DEC05TEXUGA-TEX' } as KalshiMarket;
+  const warnings: string[] = [];
+  assert.throws(() => mapMarketsToGames([fixture.markets[0], title], games, {}), /matched 0/); // without the week bound it fails, as before
+  const mapped = mapMarketsToGames([fixture.markets[0], title], games, {}, (w) => warnings.push(w), weekEnd);
+  assert.equal(mapped.length, 1);
+  assert.match(warnings[0], /skipped 1 market.*25DEC05/);
+  const badName = { ...title, yes_sub_title: 'Nowhere State' } as KalshiMarket;
+  assert.throws(() => mapMarketsToGames([badName], games, {}, () => {}, weekEnd), /not a CFBD team name/);
+  const inWeek = { ...fixture.markets[0], ticker: 'KXNCAAFGAME-25OCT24TEXOU-TEX' } as KalshiMarket;
+  assert.throws(() => mapMarketsToGames([inWeek], [game({ game_id: 1, week: 13, home_team: 'Oklahoma', away_team: 'Baylor', kickoff_utc: '2025-10-25T19:30:00Z' }), games[1]], {}, () => {}, weekEnd), /matched 0/);
+});
+
+test('mapMarketsToGames skips a game CFBD does not carry inside the week, but not one that is a day or two off', () => {
+  // Army-Navy week: the Celebration Bowl is on Kalshi, not in CFBD's regular-season schedule.
+  const games = [
+    game({ game_id: 1, week: 14, home_team: 'Oklahoma', away_team: 'Texas', kickoff_utc: '2025-12-06T19:30:00Z' }),
+    game({ game_id: 2, week: 15, home_team: 'Navy', away_team: 'Army', kickoff_utc: '2025-12-13T20:00:00Z' }),
+  ];
+  const weekEnd = Date.parse('2025-12-13T20:00:00Z');
+  const armyNavy = { ...fixture.markets[0], ticker: 'KXNCAAFGAME-25DEC13ARMYNAVY-ARMY', yes_sub_title: 'Army' } as KalshiMarket;
+  const bowl = { ...fixture.markets[0], ticker: 'KXNCAAFGAME-25DEC13TEXOU-TEX' } as KalshiMarket; // Texas last played Dec 6
+  const warnings: string[] = [];
+  const mapped = mapMarketsToGames([armyNavy, bowl], games, {}, (w) => warnings.push(w), weekEnd);
+  assert.deepEqual(mapped.map((m) => m.ticker), [armyNavy.ticker]);
+  assert.match(warnings[0], /no CFBD game within 4 days.*25DEC13TEXOU/);
+  // Two days off a real game is a mapping problem, not a missing game.
+  const off = { ...fixture.markets[0], ticker: 'KXNCAAFGAME-25DEC11ARMYNAVY-ARMY', yes_sub_title: 'Army' } as KalshiMarket;
+  assert.throws(() => mapMarketsToGames([off], games, {}, () => {}, weekEnd), /matched 0/);
+});

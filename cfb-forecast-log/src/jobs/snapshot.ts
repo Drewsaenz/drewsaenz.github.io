@@ -1,41 +1,59 @@
 /**
- * Job: snapshot <tuesday|report|pregame|manual>
+ * Job: snapshot <tuesday|report|friday|pregame|manual> [--force]
  *   tuesday : Tue 07:00 — one row per open Kalshi market for this week's games.
  *   report  : Wed evening, after the SEC's initial availability report is ingested —
  *             the same markets again, to measure whether Kalshi lags official news.
  *             Skips (writes nothing) unless a report was stored in the last 24 h.
- *   pregame : every 30 min Thu-Sat — rows for games kicking off within 90 min.
+ *   pregame : every 30 min, every day — rows for games kicking off within 90 min.
  *   manual  : ad hoc; rows are excluded from scoring and may repeat.
  * Everything is validated first; rows are written in one transaction.
  * Idempotent via the partial UNIQUE index on (game_id, ticker, kind, model).
  */
-import { loadAliases, loadModelConfig } from '../config';
-import { openDb, loadRatings, upsertGames, upsertMarkets } from '../db';
+import { loadAliases, loadCfbdConfig, loadModelConfig } from '../config';
+import { gamesWithKind, keepOrientation, openDb, loadRatings, ratingsFetchedAt, upsertGames, upsertMarkets } from '../db';
+import { SNAPSHOT_WINDOWS, inWindow, isScheduledKind, localStamp, ratingsAge } from '../schedule';
 import { log, runJob } from '../log';
 import { assertFitted, homeIndicator, predictV1, vegasProb } from '../model/v1';
 import { adjustForQb, loadModelV2Config, starterStatus, startersFromAttempts } from '../model/v2';
 import { assertV3Fitted, loadModelV3Config, predictV3 } from '../model/v3';
 import { loadModelV4Config, nameMatcher, predictV4, type TeamAdjustment } from '../model/v4';
 import { adjustmentFor, describe, loadV4Inputs } from '../model/v4-inputs';
-import { loadModelV5Config, predictV5 } from '../model/v5';
+import { MODEL_V6_FILE, loadModelV5Config, predictV5, symmetricV1 } from '../model/v5';
 import { freshAdjustment } from '../model/v51';
 import { isM1Fitted, loadModelM1Config, predictM1 } from '../model/m1';
 import { weeksMissed } from '../model/v4';
 import { KalshiClient, mapMarketsToGames } from '../sources/kalshi';
+import { isFlippedLine, resolveFlippedLine } from '../sources/cfbd';
 import { SNAPSHOT_KINDS, type ForecastInsert, type SnapshotKind } from '../types';
+import { MAX_LEAD_DAYS, tooEarlyFor } from '../grading';
 import { fbsGames } from '../season';
 import { seasonContext } from './context';
 import { saveStarters } from '../news';
 
 const PREGAME_WINDOW_MS = 90 * 60_000;
+const PREGAME_STALE_SCHEDULE_HOURS = 24;
 
 const kind = process.argv[2] as SnapshotKind;
 if (!SNAPSHOT_KINDS.includes(kind)) {
   console.error(`usage: tsx src/jobs/snapshot.ts <${SNAPSHOT_KINDS.join('|')}>`);
   process.exit(2);
 }
+// Hard rule 2: a scheduled kind is written only inside its window. Outside it the run is refused before anything
+// is fetched (and is not recorded as a failed job). With --force it runs that kind's selection and logs the rows
+// as manual, which are never scored.
+const outsideWindow = isScheduledKind(kind) && !inWindow(kind, new Date());
+if (isScheduledKind(kind) && outsideWindow && !process.argv.slice(3).includes('--force')) {
+  console.error(
+    `snapshot:${kind} runs ${SNAPSHOT_WINDOWS[kind].label} America/Chicago; it is ${localStamp(new Date())}. Nothing written.\n` +
+      `To price this kind's games now anyway: npm run snapshot:${kind} -- --force (rows are logged as manual and are not scored).`,
+  );
+  process.exit(2);
+}
+/** The kind the rows are stored under: the kind asked for, or manual for a forced run outside its window. */
+const rowKind: SnapshotKind = outsideWindow ? 'manual' : kind;
 
-runJob(`snapshot:${kind}`, async () => {
+runJob(`snapshot:${rowKind}`, async () => {
+  if (rowKind !== kind) log.warn(`forced ${kind} run outside its window (${SNAPSHOT_WINDOWS[kind as keyof typeof SNAPSHOT_WINDOWS].label}): rows are logged as manual and are not scored`);
   const model = loadModelConfig();
   assertFitted(model);
   const v2 = loadModelV2Config();
@@ -80,11 +98,31 @@ runJob(`snapshot:${kind}`, async () => {
   const v52 = v52cfg.fitted_at && v52cfg.coefs ? v52cfg : null;
   if (!v52) log.warn(`config/model-v5.2.json has no coefficients; no ${v52cfg.model_version} rows this snapshot.`);
   else if (v52.injury_model_version !== v42.model_version) throw new Error(`model-v5.2.json expects injury model ${v52.injury_model_version} but model-v4.2.json is ${v42.model_version}`);
+  const v43 = loadModelV4Config('model-v4.3.json');
+  if (v43.base_model_version !== model.model_version) {
+    throw new Error(`config/model-v4.3.json builds on ${v43.base_model_version} but model-v1.json is ${model.model_version}`);
+  }
+  const v53cfg = loadModelV5Config('model-v5.3.json');
+  const v53 = v53cfg.fitted_at && v53cfg.coefs ? v53cfg : null;
+  if (!v53) log.warn(`config/model-v5.3.json has no coefficients; no ${v53cfg.model_version} rows this snapshot.`);
+  else if (v53.injury_model_version !== v43.model_version) throw new Error(`model-v5.3.json expects injury model ${v53.injury_model_version} but model-v4.3.json is ${v43.model_version}`);
+  // v6: v5's formula refit one row per game with no intercept, on the v4.4 injury layer (rules 2). Optional until `npm run v6:fit`.
+  const v44 = loadModelV4Config('model-v4.4.json');
+  if (v44.base_model_version !== model.model_version) {
+    throw new Error(`config/model-v4.4.json builds on ${v44.base_model_version} but model-v1.json is ${model.model_version}`);
+  }
+  const v6cfg = loadModelV5Config(MODEL_V6_FILE);
+  const v6 = v6cfg.fitted_at && v6cfg.coefs ? v6cfg : null;
+  if (!v6) log.warn(`config/${MODEL_V6_FILE} is not fitted yet; run \`npm run v6:fit\`. No ${v6cfg.model_version} rows this snapshot.`);
+  else if (v6.injury_model_version !== v44.model_version) throw new Error(`${MODEL_V6_FILE} expects injury model ${v6.injury_model_version} but model-v4.4.json is ${v44.model_version}`);
   const now = new Date();
-  const { cfbd, season, week, games } = await seasonContext(now);
+  // Pregame only: if CFBD is down, decide "anything kicking off soon?" from the last cached schedule
+  // (up to 24 h old) instead of failing. A game that is due still needs CFBD's lines, so that run fails loud.
+  const { cfbd, season, week, games: fetchedGames } = await seasonContext(now, kind === 'pregame' ? { staleScheduleHours: PREGAME_STALE_SCHEDULE_HOURS } : {});
   const aliases = loadAliases();
 
   const db = openDb();
+  const games = keepOrientation(db, fetchedGames);
   if (kind === 'report') {
     const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
     const rep = db.prepare(`SELECT MAX(as_of) AS at FROM news_facts WHERE model = 'availability-report' AND as_of >= ?`).get(since) as { at: string | null };
@@ -94,7 +132,7 @@ runJob(`snapshot:${kind}`, async () => {
     }
     log.info(`latest official availability report posted ${rep.at}`);
   }
-  // Pregame runs every 30 min Thu-Sat. When nothing kicks off in the window there is
+  // Pregame runs every 30 min. When nothing kicks off in the window there is
   // nothing to snapshot; after Saturday's last kickoff the season week rolls over to one
   // whose ratings are not pulled until Tuesday, so checking first avoids a false failure.
   if (kind === 'pregame') {
@@ -117,27 +155,71 @@ runJob(`snapshot:${kind}`, async () => {
   await kalshi.confirmSeries();
   const markets = await kalshi.listMarkets('open');
   log.info(`Kalshi: ${markets.length} open markets in ${kalshi.cfg.series_ticker}`);
-  const mapped = mapMarketsToGames(markets, games, aliases.kalshi, (msg) => log.warn(msg));
+  // Markets for later weeks CFBD has not filled in yet (title games, FCS playoffs) are skipped, not fatal.
+  const weekKicks = games.filter((g) => g.week === week).map((g) => Date.parse(g.kickoff_utc));
+  const mapped = mapMarketsToGames(markets, games, aliases.kalshi, (msg) => log.warn(msg), weekKicks.length ? Math.max(...weekKicks) : undefined);
 
   // Which games this snapshot kind covers. Never a game that has already kicked off.
-  const selected = mapped.filter(({ game }) => {
+  const wanted = mapped.filter(({ game }) => {
     const kick = Date.parse(game.kickoff_utc);
     if (kick <= now.getTime()) return false;
-    if (kind === 'tuesday' || kind === 'report') return game.week === week;
+    if (kind === 'tuesday' || kind === 'report' || kind === 'friday') return game.week === week && !tooEarlyFor(game.kickoff_utc, now);
     if (kind === 'pregame') return kick - now.getTime() <= PREGAME_WINDOW_MS;
     return true;
   });
-  log.info(`${selected.length} market(s) selected for kind=${kind}`);
+  // One snapshot per game and kind: a game that already has rows of this kind gets no more. The unique index
+  // only stops the same model twice, so a rerun used to add rows for a model added since (or a market listed
+  // since) at the rerun's time and prices, under a kind that was already taken.
+  const taken = rowKind === 'manual' ? new Set<number>() : gamesWithKind(db, rowKind);
+  const selected = wanted.filter(({ game }) => !taken.has(game.game_id));
+  const done = new Set(wanted.filter(({ game }) => taken.has(game.game_id)).map(({ game }) => game.game_id));
+  log.info(`${selected.length} market(s) selected for kind=${kind}${done.size > 0 ? `; ${done.size} game(s) already have a ${rowKind} snapshot and are left as logged` : ''}`);
+  if (kind === 'tuesday' || kind === 'report' || kind === 'friday') {
+    const early = new Set(mapped.filter(({ game }) => game.week === week && tooEarlyFor(game.kickoff_utc, now)).map(({ game }) => game.game_id));
+    if (early.size > 0) log.info(`${early.size} game(s) of week ${week} kick off more than ${MAX_LEAD_DAYS} days out; left for a later snapshot`);
+  }
   if (ratings.size === 0) {
     if (selected.length > 0) throw noRatings();
     log.info('no ratings for this week yet and nothing to snapshot');
     return;
   }
+  // Ratings must come from this week's scheduled pull. Week 13: the Tuesday 06:00 pull failed and the 07:00
+  // snapshot priced 69 games on a Saturday-night preview's ratings without a word. A scheduled kind now writes
+  // nothing (it can be rerun inside its window once ratings are pulled). Pregame rows cannot be retaken, so
+  // pregame logs with a warning, as do manual rows.
+  if (selected.length > 0) {
+    const fetched = ratingsFetchedAt(db, season, week)!;
+    const age = ratingsAge(fetched, now);
+    if (age.status === 'before_week_pull') {
+      const what = `ratings for season ${season} week ${week} were last pulled ${localStamp(new Date(fetched))}, before this week's scheduled pull (${localStamp(age.due)}): the ratings job failed or did not run`;
+      if (isScheduledKind(kind) && rowKind === kind) throw new Error(`${what}. Run \`npm run ratings\`, then this snapshot again inside its window (${SNAPSHOT_WINDOWS[kind].label}).`);
+      log.warn(`${what}. Logging ${rowKind} rows on them anyway; run \`npm run ratings\`.`);
+    } else if (age.status === 'missed_repull') {
+      log.warn(`ratings for season ${season} week ${week} were last pulled ${localStamp(new Date(fetched))}; the ${localStamp(age.due)} re-pull did not land. Using the earlier pull.`);
+    }
+  }
 
   // Closing lines for every week that has a selected game (normally just one).
   const spreads = new Map<number, number | null>();
+  // The home team's Kalshi mid, used only to settle a line the books have flipped (isFlippedLine).
+  const homeMid = new Map<number, number>();
+  for (const m of selected) {
+    if (homeMid.has(m.game.game_id) || m.yes_bid === null || m.yes_ask === null || !(m.yes_ask > 0)) continue;
+    const mid = (m.yes_bid + m.yes_ask) / 200;
+    homeMid.set(m.game.game_id, m.yes_team === m.game.home_team ? mid : 1 - mid);
+  }
   for (const w of new Set(selected.map((m) => m.game.week))) {
-    for (const l of await cfbd.lines(season, w)) spreads.set(l.game_id, l.spread);
+    for (const raw of await cfbd.lines(season, w)) {
+      // Lines are written for CFBD's current home team; turn them to the orientation the game was stored with.
+      const g = games.find((x) => x.game_id === raw.game_id);
+      const flip = g !== undefined && raw.home_team === g.away_team;
+      const l = !flip ? raw : { ...raw, spread: raw.spread === null ? null : -raw.spread, books: raw.books.map((b) => ({ ...b, spread: -b.spread })) };
+      if (isFlippedLine(l.books)) {
+        const fixed = resolveFlippedLine(l.books, loadCfbdConfig().line_provider_priority, homeMid.get(l.game_id) ?? null);
+        log.warn(`game ${l.game_id}: books disagree on the favorite (${l.books.map((b) => `${b.provider} ${b.spread}`).join(', ')}); using ${fixed ?? 'no line'} (agrees with Kalshi)`);
+        spreads.set(l.game_id, fixed);
+      } else spreads.set(l.game_id, l.spread);
+    }
   }
 
   // v2 inputs: each team's starting QB (season pass-attempt leader). Fetched
@@ -173,6 +255,26 @@ runJob(`snapshot:${kind}`, async () => {
     }
     return adj52.get(team)!;
   };
+  // v5.3: v5.2 plus the depth-chart layer (a benched or undecided starting QB).
+  const adj53 = new Map<string, TeamAdjustment>();
+  const adjFor53 = (team: string, at: string) => {
+    if (!adj53.has(team)) {
+      const st = v4Starters.get(team);
+      const base = adjustmentFor(db, v43, v4Inputs!, v4Starters, team, at);
+      adj53.set(team, freshAdjustment(db, v43, base, at, st ? weeksMissed(v4Inputs!.weekly, team, st.player, nameMatcher(v43)) : 0));
+    }
+    return adj53.get(team)!;
+  };
+  // v6: the v4.4 layer (rules 2) through the same fresh-news filter.
+  const adj6 = new Map<string, ReturnType<typeof freshAdjustment>>();
+  const adjFor6 = (team: string, at: string) => {
+    if (!adj6.has(team)) {
+      const st = v4Starters.get(team);
+      const base = adjustmentFor(db, v44, v4Inputs!, v4Starters, team, at);
+      adj6.set(team, freshAdjustment(db, v44, base, at, st ? weeksMissed(v4Inputs!.weekly, team, st.player, nameMatcher(v44)) : 0));
+    }
+    return adj6.get(team)!;
+  };
 
   const snapshot_utc = now.toISOString();
   const rows: ForecastInsert[] = [];
@@ -192,7 +294,7 @@ runJob(`snapshot:${kind}`, async () => {
     rows.push({
       game_id: g.game_id,
       ticker: m.ticker,
-      snapshot_kind: kind,
+      snapshot_kind: rowKind,
       snapshot_utc,
       model_version: model.model_version,
       my_prob: pred.prob,
@@ -238,6 +340,24 @@ runJob(`snapshot:${kind}`, async () => {
       p52 = predictV5(v52, { p1: pred.prob, pVegas: v1Row.vegas_prob, injuryPoints: adjFor52(opponent, snapshot_utc).points - adjFor52(m.yes_team, snapshot_utc).points, hoursToKickoff: hours });
       rows.push({ ...v1Row, model_version: v52.model_version, my_prob: p52 });
     }
+    let p53: number | null = null;
+    if (v53) {
+      const hours = (Date.parse(g.kickoff_utc) - now.getTime()) / 3_600_000;
+      const [y53, o53] = [adjFor53(m.yes_team, snapshot_utc), adjFor53(opponent, snapshot_utc)];
+      p53 = predictV5(v53, { p1: pred.prob, pVegas: v1Row.vegas_prob, injuryPoints: o53.points - y53.points, hoursToKickoff: hours });
+      rows.push({ ...v1Row, model_version: v53.model_version, my_prob: p53 });
+      for (const a of [y53, o53]) for (const i of a.items) if (i.status === 'benched' || i.status === 'competition') log.info(`  v5.3 ${a.team} QB ${i.player} ${i.status} ${i.points.toFixed(1)} (${i.note})`);
+    }
+    let p6: number | null = null;
+    if (v6) {
+      const hours = (Date.parse(g.kickoff_utc) - now.getTime()) / 3_600_000;
+      // v1 for the mirror market, so both tickers of a game read the same ratings number and sum to 1.
+      const mirror = predictV1(model, { yes_team: opponent, opponent: m.yes_team, home: homeIndicator(opponent, g.home_team, g.neutral_site === 1), ratings });
+      const [y6, o6] = [adjFor6(m.yes_team, snapshot_utc), adjFor6(opponent, snapshot_utc)];
+      p6 = predictV5(v6, { p1: symmetricV1(pred.prob, mirror?.prob ?? null), pVegas: v1Row.vegas_prob, injuryPoints: o6.points - y6.points, hoursToKickoff: hours });
+      rows.push({ ...v1Row, model_version: v6.model_version, my_prob: p6 });
+      if (y6.points > 0.05 || o6.points > 0.05) log.info(`  v6 ${describe(y6)} | ${describe(o6)}`);
+    }
     if (m1 && !spreadRows.some((r) => r.game_id === g.game_id)) {
       const hours = (Date.parse(g.kickoff_utc) - now.getTime()) / 3_600_000;
       const pm = predictM1(m1, {
@@ -250,14 +370,14 @@ runJob(`snapshot:${kind}`, async () => {
         hoursToKickoff: hours,
       });
       if (pm) {
-        spreadRows.push({ game_id: g.game_id, snapshot_kind: kind, snapshot_utc, model_version: m1.model_version, home_margin: pm.home_margin, vegas_spread: spread, ratings_margin: pm.ratings_margin, injury_term: pm.injury_term });
+        spreadRows.push({ game_id: g.game_id, snapshot_kind: rowKind, snapshot_utc, model_version: m1.model_version, home_margin: pm.home_margin, vegas_spread: spread, ratings_margin: pm.ratings_margin, injury_term: pm.injury_term });
         log.info(`  m1 ${g.home_team} ${(-pm.home_margin).toFixed(1)} (Vegas ${spread === null ? 'n/a' : spread}; ratings ${(-pm.ratings_margin).toFixed(1)}, injury ${pm.injury_term.toFixed(1)})`);
       }
     }
     if (ay.points > 0.05 || ao.points > 0.05 || ay.coach.length || ao.coach.length) log.info(`  v4 ${describe(ay)} | ${describe(ao)}`);
     const qbNote = [q.yes_qb, q.opp_qb].filter((x) => x && x.weight > 0).map((x) => `${x!.team} QB ${x!.player} ${x!.status}`);
     log.info(
-      `${m.ticker}: ${m.yes_team} my=${pred.prob.toFixed(3)} v2=${q.prob.toFixed(3)} v3=${p3.toFixed(3)} v4=${p4.toFixed(3)} v4.1=${p41.toFixed(3)}${p5 === null ? '' : ` v5=${p5.toFixed(3)}`}${p51 === null ? '' : ` v5.1=${p51.toFixed(3)}`}${p52 === null ? '' : ` v5.2=${p52.toFixed(3)}`}${qbNote.length ? ` (${qbNote.join('; ')})` : ''} [${pred.sources_used.join(',')}] ` +
+      `${m.ticker}: ${m.yes_team} my=${pred.prob.toFixed(3)} v2=${q.prob.toFixed(3)} v3=${p3.toFixed(3)} v4=${p4.toFixed(3)} v4.1=${p41.toFixed(3)}${p5 === null ? '' : ` v5=${p5.toFixed(3)}`}${p51 === null ? '' : ` v5.1=${p51.toFixed(3)}`}${p52 === null ? '' : ` v5.2=${p52.toFixed(3)}`}${p53 === null ? '' : ` v5.3=${p53.toFixed(3)}`}${p6 === null ? '' : ` v6=${p6.toFixed(3)}`}${qbNote.length ? ` (${qbNote.join('; ')})` : ''} [${pred.sources_used.join(',')}] ` +
         `mkt=${hasQuote ? ((m.yes_bid! + m.yes_ask!) / 200).toFixed(3) : 'n/a'} vegas=${spread === null ? 'n/a' : vegasProb(model, spread, yesIsHome).toFixed(3)}`,
     );
   }
@@ -271,12 +391,12 @@ runJob(`snapshot:${kind}`, async () => {
   }
 
   const insert = db.prepare(`
-    INSERT ${kind === 'manual' ? '' : 'OR IGNORE'} INTO forecasts
+    INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO forecasts
       (game_id, ticker, snapshot_kind, snapshot_utc, model_version, my_prob, yes_bid, yes_ask, market_mid, vegas_spread, vegas_prob)
     VALUES (@game_id, @ticker, @snapshot_kind, @snapshot_utc, @model_version, @my_prob, @yes_bid, @yes_ask, @market_mid, @vegas_spread, @vegas_prob)`);
 
   const insertSpread = db.prepare(`
-    INSERT ${kind === 'manual' ? '' : 'OR IGNORE'} INTO spread_forecasts
+    INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO spread_forecasts
       (game_id, snapshot_kind, snapshot_utc, model_version, home_margin, vegas_spread, ratings_margin, injury_term)
     VALUES (@game_id, @snapshot_kind, @snapshot_utc, @model_version, @home_margin, @vegas_spread, @ratings_margin, @injury_term)`);
 

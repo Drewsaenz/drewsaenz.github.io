@@ -59,13 +59,13 @@ test('buildReport renders sections and a 3-line summary', () => {
 test('buildReport leads with the focus models and summarizes only them', () => {
   const cfg = { edge_min: 0.05, taker_fee_rate: 0.07, calibration_bins: 10, news_gap_min: 0.1 };
   const row = (model_version: string, my_prob: number) => ({ game_id: 1, ticker: 'A', snapshot_kind: 'pregame', model_version, my_prob, market_mid: 0.6, vegas_prob: 0.62, yes_bid: 58, yes_ask: 62, outcome: 1 as const });
-  const md = buildReport([row('v2-qb', 0.7), row('v1-blend', 0.7), row('v4-avail', 0.7), row('v3-anchor', 0.61), row('v5-fused', 0.64), row('v5.1-fused', 0.62)], cfg, new Date('2026-11-16T12:00:00Z'));
+  const md = buildReport([row('v2-qb', 0.7), row('v1-blend', 0.7), row('v4-avail', 0.7), row('v3-anchor', 0.61), row('v5-fused', 0.64), row('v5.1-fused', 0.63), row('v5.3-fused', 0.62)], cfg, new Date('2026-11-16T12:00:00Z'));
   const heads = [...md.matchAll(/^## (Model \S+|Also logged)/gm)].map((m) => m[1]);
-  assert.deepEqual(heads, ['Model v5.1-fused', 'Model v3-anchor', 'Model v1-blend', 'Also logged', 'Model v2-qb', 'Model v4-avail', 'Model v5-fused']);
-  assert.match(md, /## Model v5.1-fused \(main model\)/);
+  assert.deepEqual(heads, ['Model v5.3-fused', 'Model v3-anchor', 'Model v1-blend', 'Also logged', 'Model v2-qb', 'Model v4-avail', 'Model v5-fused', 'Model v5.1-fused']);
+  assert.match(md, /## Model v5.3-fused \(main model\)/);
   const summary = md.split('## Summary')[1];
-  assert.ok(!/v2-qb:|v4-avail:|v5-fused:/.test(summary), 'non-focus models are not summarized');
-  assert.match(summary, /Also logged, not read: v2-qb, v4-avail, v5-fused/);
+  assert.ok(!/v2-qb:|v4-avail:|v5-fused:|v5.1-fused:/.test(summary), 'non-focus models are not summarized');
+  assert.match(summary, /Also logged, not read: v2-qb, v4-avail, v5-fused, v5.1-fused/);
   // Before any focus model has graded rows, everything is summarized as before.
   const only = buildReport([row('v2-qb', 0.7)], cfg, new Date('2026-11-16T12:00:00Z'));
   assert.match(only.split('## Summary')[1], /v2-qb:/);
@@ -84,4 +84,17 @@ test('currentWeek ignores lower-division games and long-postponed replays', () =
   assert.equal(currentWeek(games, new Date('2026-11-08T03:30:00Z')), 10);
   assert.equal(currentWeek(games, new Date('2026-11-08T05:00:00Z')), 11);
   assert.equal(currentWeek(games, new Date('2026-11-12T00:00:00Z')), 11); // not dragged back to week 3
+});
+
+test('a line the books have flipped is settled by the Kalshi favorite', async () => {
+  const { isFlippedLine, resolveFlippedLine } = await import('../src/sources/cfbd');
+  // 2026-12-03 Big Ten title game, CFBD home = Indiana: Bovada still had UCLA-at-home +14.
+  const books = [{ provider: 'Bovada', spread: 14 }, { provider: 'DraftKings', spread: -14 }];
+  assert.equal(isFlippedLine(books), true);
+  assert.equal(resolveFlippedLine(books, ['consensus', 'Bovada', 'DraftKings'], 0.855), -14);
+  assert.equal(resolveFlippedLine(books, ['consensus', 'Bovada', 'DraftKings'], 0.145), 14);
+  assert.equal(resolveFlippedLine(books, ['Bovada'], null), null); // no market: no line
+  // An honest pick'em disagreement is not a flip.
+  assert.equal(isFlippedLine([{ provider: 'a', spread: -1.5 }, { provider: 'b', spread: 1 }]), false);
+  assert.equal(isFlippedLine([{ provider: 'a', spread: -8 }, { provider: 'b', spread: -8.5 }]), false);
 });

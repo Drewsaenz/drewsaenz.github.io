@@ -1,0 +1,128 @@
+{
+  "model_version": "v6-fused",
+  "base_model_version": "v1-blend",
+  "injury_model_version": "v4.4-avail",
+  "fitted_at": "2026-12-08T03:59:06.022Z",
+  "temper": 1.2433,
+  "coefs": {
+    "a0": 0,
+    "a": 0.8392748356525082,
+    "b": 0.16152651373027613,
+    "c": 0.1182
+  },
+  "priors": {
+    "a0": 0,
+    "a": 0.8401,
+    "b": 0.1599,
+    "c": 0.1182
+  },
+  "prior_weight": 40,
+  "min_injury_rows": 100,
+  "fade": {
+    "full_hours": 72,
+    "zero_hours": 0
+  },
+  "clamp": [
+    0.02,
+    0.98
+  ],
+  "symmetric": true,
+  "_note": "v6-fused = v5's formula, refit cleanly, on the v4.4-avail injury layer with the fresh-news rule (2026-12-07 audit). sigmoid(a*logit(vegas) + b*logit(v1)/temper + w(h)*c*injury_points); no line: logit(v1)/temper + w(h)*c*injury_points. symmetric: there is no intercept (a0 is fixed at 0) and v1 enters as the mean of the two mirror markets' logits, so a game's two markets sum to 1. Fit by `npm run v6:fit`: one ticker per game, every scheduled snapshot of a game sharing a total weight of 1 (v5's fit counted each game about three times, so its prior was a third as strong as intended), ridge toward the priors, leave-one-week-out. Priors: a and b are v3-anchor's weights; c is 4*phi(0)/13.5 = 0.1182, the logit one point of the Vegas line is worth at pick'em, so an injury point moves the model like a point of the line (v5's 0.14105 moved it like 1.3 to 1.5 points). c stays at its prior until min_injury_rows games carry an injury term. temper and the fade are v5's. Approved by Drew 2026-12-07. The snapshot skips v6 with a warning until fitted_at is set; once v6 rows exist, v6:fit refuses and any refit is a new model_version.",
+  "fit_summary": {
+    "rows": 815,
+    "games": 330,
+    "weeks": [
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2026-13",
+      "2026-14"
+    ],
+    "games_with_injury_term": 61,
+    "injury_weight_held_at_prior": true,
+    "unpenalised": {
+      "a": 0.8238292765881129,
+      "b": 0.17766863658607207,
+      "c": 0.1182
+    },
+    "injury_weight_if_freed": 0.07254830411357895,
+    "scores": {
+      "v6_cv_leave_one_week_out": 0.18462043456970648,
+      "v6_in_sample": 0.1844637547468197,
+      "priors_only": 0.18446598150724736,
+      "v53_weights_and_layer_replayed": 0.1843877653355611,
+      "kalshi": 0.18402529040404098,
+      "vegas": 0.18447468669346814,
+      "v1": 0.1889525820262635
+    },
+    "rows_with_injury_term": {
+      "rows": 105,
+      "games": 61,
+      "v6_cv": 0.181873702807867,
+      "v6_without_injury_term": 0.182029630531586,
+      "v53_weights_and_layer_replayed": 0.17945009433027032,
+      "kalshi": 0.18153156976744206,
+      "vegas": 0.18136010930308563
+    },
+    "by_kind": {
+      "tuesday": {
+        "games": 330,
+        "v6_cv": 0.184984961855302,
+        "kalshi": 0.1840284090909092,
+        "vegas": 0.18493298706264277,
+        "games_with_v53": 79,
+        "v6_cv_on_v53_games": 0.1782602162352768,
+        "v53_logged": 0.1736414302454446,
+        "kalshi_on_v53_games": 0.1760838607594937
+      },
+      "report": {
+        "games": 198,
+        "v6_cv": 0.18514886248585538,
+        "kalshi": 0.1836464646464647,
+        "vegas": 0.18482884181484596,
+        "games_with_v53": 76,
+        "v6_cv_on_v53_games": 0.1790157732841063,
+        "v53_logged": 0.1757859925772777,
+        "kalshi_on_v53_games": 0.1776782894736842
+      },
+      "friday": {
+        "games": 60,
+        "v6_cv": 0.17523570783476003,
+        "kalshi": 0.1758495833333333,
+        "vegas": 0.1757726590518763,
+        "games_with_v53": 60,
+        "v6_cv_on_v53_games": 0.17523570783476003,
+        "v53_logged": 0.17431133392274964,
+        "kalshi_on_v53_games": 0.1758495833333333
+      },
+      "pregame": {
+        "games": 227,
+        "v6_cv": 0.19441589336475754,
+        "kalshi": 0.19360099118942764,
+        "vegas": 0.1934452457830733,
+        "games_with_v53": 30,
+        "v6_cv_on_v53_games": 0.17763155291380625,
+        "v53_logged": 0.17841621717430495,
+        "kalshi_on_v53_games": 0.17588500000000004
+      }
+    },
+    "layer": {
+      "v43": {
+        "teamSnapshots": 1630,
+        "withPoints": 317,
+        "points": 434.511456876333,
+        "coachPoints": 74,
+        "coachShare": 0.1703062113297999
+      },
+      "v44": {
+        "teamSnapshots": 1630,
+        "withPoints": 271,
+        "points": 356.65729810593075,
+        "coachPoints": 26,
+        "coachShare": 0.07289911110210268
+      }
+    },
+    "note": "One ticker per game, every scheduled snapshot, each game weighing 1. Injury term as of each snapshot (facts), weighed by today's season stats and starters (slight hindsight)."
+  }
+}

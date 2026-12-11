@@ -17,7 +17,22 @@ export function openDb(file?: string): Db {
   const factCols = new Set((db.prepare('PRAGMA table_info(news_facts)').all() as { name: string }[]).map((c) => c.name));
   if (!factCols.has('player_raw')) db.exec('ALTER TABLE news_facts ADD COLUMN player_raw TEXT');
   if (!factCols.has('game_ref')) db.exec('ALTER TABLE news_facts ADD COLUMN game_ref TEXT');
+  if (!factCols.has('role')) db.exec('ALTER TABLE news_facts ADD COLUMN role TEXT');
   return db;
+}
+
+/**
+ * CFBD can swap home and away on a game after rows are logged (2026-12-03: the neutral-site Big Ten title
+ * game went from UCLA-home to Indiana-home). Spreads and margins are stored home-perspective, so a stored
+ * game keeps the orientation it was first written with: an incoming swap is turned back, points included.
+ */
+export function keepOrientation(db: Db, games: GameRow[]): GameRow[] {
+  const get = db.prepare(`SELECT home_team, away_team FROM games WHERE game_id = ?`);
+  return games.map((g) => {
+    const old = get.get(g.game_id) as { home_team: string; away_team: string } | undefined;
+    if (!old || old.home_team !== g.away_team || old.away_team !== g.home_team) return g;
+    return { ...g, home_team: g.away_team, away_team: g.home_team, home_points: g.away_points, away_points: g.home_points };
+  });
 }
 
 export function upsertGames(db: Db, games: GameRow[]): void {
@@ -28,7 +43,7 @@ export function upsertGames(db: Db, games: GameRow[]): void {
       season = excluded.season, week = excluded.week, kickoff_utc = excluded.kickoff_utc,
       home_team = excluded.home_team, away_team = excluded.away_team, neutral_site = excluded.neutral_site,
       home_points = excluded.home_points, away_points = excluded.away_points, completed = excluded.completed`);
-  for (const g of games) stmt.run(g);
+  for (const g of keepOrientation(db, games)) stmt.run(g);
 }
 
 export function upsertMarkets(db: Db, markets: MarketRow[]): void {
@@ -68,6 +83,19 @@ export function loadRatings(db: Db, season: number, week: number): Map<string, M
     out.get(r.source)!.set(r.team, r.rating);
   }
   return out;
+}
+
+/** When the least recently pulled source of a ratings week was last pulled; null when the week has no ratings. */
+export function ratingsFetchedAt(db: Db, season: number, week: number): string | null {
+  const row = db
+    .prepare('SELECT MIN(at) AS at FROM (SELECT MAX(fetched_at) AS at FROM ratings WHERE season = ? AND week = ? GROUP BY source)')
+    .get(season, week) as { at: string | null };
+  return row.at;
+}
+
+/** Games that already have a forecast row of this snapshot kind, whatever the model or ticker. */
+export function gamesWithKind(db: Db, kind: string): Set<number> {
+  return new Set(db.prepare('SELECT DISTINCT game_id FROM forecasts WHERE snapshot_kind = ?').pluck().all(kind) as number[]);
 }
 
 /** Sources whose new ratings equal the earlier set for every team both have (at least 50 teams compared). */

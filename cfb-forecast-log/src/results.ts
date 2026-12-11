@@ -342,7 +342,7 @@ export function renderResults(r: ResultsView): string {
   const weekLegend = h
     ? `<div class="legend toggles" role="group" aria-label="Show or hide lines">${legendSeries
         .map((x) => `<button type="button" class="lg ${x.weight ?? ''}" data-k="${esc(x.key!)}" aria-pressed="true" title="Show or hide ${esc(x.key!)}"><i style="background:var(${x.color})"></i>${esc(x.name)}</button>`)
-        .join('')}<span class="lgq"><button type="button" class="lgset" data-set="all">All</button><button type="button" class="lgset" data-set="current">Markets + v5</button><button type="button" class="lgset" data-set="read">Markets + v5.1, v3, v1</button></span></div>`
+        .join('')}<span class="lgq"><button type="button" class="lgset" data-set="all">All</button><button type="button" class="lgset" data-set="current">Markets + v5</button><button type="button" class="lgset" data-set="read">Markets + v5.3, v3, v1</button></span></div>`
     : legend(legendSeries.map((x) => ({ name: x.name, color: x.color, weight: x.weight })));
   const weekTable = h
     ? table(
@@ -456,7 +456,7 @@ function apply(){lg.querySelectorAll('.lg').forEach(function(b){var off=!!hidden
 svg.querySelectorAll('.ser[data-k]').forEach(function(g){g.classList.toggle('gone',!!hidden[g.dataset.k])});try{localStorage.setItem(KEY,JSON.stringify(hidden))}catch(e){}}
 lg.querySelectorAll('.lg').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;if(hidden[k])delete hidden[k];else hidden[k]=1;apply()})});
 lg.querySelectorAll('.lgset').forEach(function(b){b.addEventListener('click',function(){var set=b.dataset.set;hidden={};lg.querySelectorAll('.lg').forEach(function(x){var k=x.dataset.k,mkt=k==='Kalshi'||k==='Vegas';
-if(set==='current'&&!mkt&&!/^v([5-9]|\d\d)/.test(k))hidden[k]=1;if(set==='read'&&!mkt&&['v5.1','v3','v1'].indexOf(k)<0)hidden[k]=1});apply()})});
+if(set==='current'&&!mkt&&!/^v([5-9]|\d\d)/.test(k))hidden[k]=1;if(set==='read'&&!mkt&&['v5.3','v3','v1'].indexOf(k)<0)hidden[k]=1});apply()})});
 apply();});
 document.querySelectorAll('svg.chart.ph').forEach(function(svg){
 function clear(){svg.classList.remove('hl');svg.querySelectorAll('.ser.on').forEach(function(g){g.classList.remove('on')});svg.querySelectorAll('.pt.cur').forEach(function(c){c.classList.remove('cur')});tip.style.display='none';}

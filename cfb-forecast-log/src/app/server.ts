@@ -12,8 +12,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { openDb } from '../db';
 import { DATA_DIR, REPORTS_DIR } from '../paths';
-import { currentBoardWeek, gameDetail, gamesForWeek, health, recentNews } from './data';
+import { currentBoardWeek, gameDetail, gamesForWeek, health, picksView, recentNews } from './data';
 import { APP_HTML } from './page';
+
+const JOBS_LOG = path.join(DATA_DIR, 'jobs.log');
 
 const PROJECT = path.resolve(__dirname, '..', '..');
 const PORT = Number(process.env.APP_PORT ?? 3300);
@@ -41,6 +43,12 @@ function runAction(name: string): void {
     const [cmd, args] = action.steps[i];
     state.output += `$ ${cmd} ${args.join(' ')}\n`;
     const child = spawn(cmd, args, { cwd: PROJECT, env: process.env });
+    // Mark Desk runs in data/jobs.log; the job itself appends its start/done lines (recordRun in src/log.ts).
+    try {
+      fs.appendFileSync(JOBS_LOG, `${new Date().toISOString()} INFO  [desk] ${name}: ${cmd} ${args.join(' ')}\n`);
+    } catch {
+      /* the page still shows the output */
+    }
     child.stdout.on('data', (d) => (state.output += d.toString()));
     child.stderr.on('data', (d) => (state.output += d.toString()));
     child.on('error', (e) => {
@@ -111,6 +119,10 @@ export function createServer(): http.Server {
       if (req.method === 'GET' && url.pathname === '/api/news') {
         const days = Math.min(30, Math.max(1, Number(url.searchParams.get('days') ?? 4)));
         return json(res, recentNews(db, { days, team: url.searchParams.get('team') || undefined, secOnly: url.searchParams.get('sec') === '1' }));
+      }
+      if (req.method === 'GET' && url.pathname === '/api/picks') {
+        const days = Math.min(60, Math.max(1, Number(url.searchParams.get('days') ?? 7)));
+        return json(res, picksView(db, days));
       }
       if (req.method === 'GET' && url.pathname === '/api/health') {
         const logFile = path.join(DATA_DIR, 'jobs.log');

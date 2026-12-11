@@ -3,7 +3,7 @@ import type { GameRow } from './types';
 /**
  * Season year for a date. The regular season runs late Aug -> early Dec, so any
  * date from June onward belongs to that calendar year's season and Jan-May to
- * the previous one (bowls are out of scope: seasonType=regular only).
+ * the previous one (so January's bowls and playoff games stay with their season).
  */
 export function seasonFor(now: Date): number {
   const y = now.getUTCFullYear();
@@ -14,6 +14,38 @@ export function seasonFor(now: Date): number {
 export function fbsGames(games: GameRow[]): GameRow[] {
   const fbs = games.filter((g) => g.fbs !== false);
   return fbs.length > 0 ? fbs : games;
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** The first Tuesday 10:00 UTC (4 or 5 AM Central) after `iso`: where one snapshot week ends and the next begins. */
+export function nextTuesdayEdge(iso: string): number {
+  const d = new Date(iso);
+  let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 10) + ((2 - d.getUTCDay() + 7) % 7) * 86_400_000;
+  if (t <= d.getTime()) t += WEEK_MS;
+  return t;
+}
+
+/** The last week of the regular season: the highest week number among regular-season games with an FBS team. */
+export function lastRegularWeek(games: GameRow[]): number | null {
+  const pool = fbsGames(games.filter((g) => !g.postseason));
+  return pool.length > 0 ? Math.max(...pool.map((g) => g.week)) : null;
+}
+
+/**
+ * CFBD files every bowl and playoff game under "postseason week 1", which would collide with
+ * the real week 1 (ratings, lines and the week pointer are all keyed by week). So postseason
+ * games get this project's own numbers: weeks run Tuesday to Tuesday (the snapshot rhythm),
+ * counted on from the regular season's last FBS game. With Army-Navy in week 15 on Dec 12,
+ * week 16 is Dec 15 to Dec 22, week 17 the seven days after, and so on. A postseason game
+ * played before that first Tuesday shares the last regular week.
+ */
+export function withPostseasonWeeks(regular: GameRow[], post: GameRow[]): GameRow[] {
+  const pool = fbsGames(regular);
+  const last = lastRegularWeek(regular);
+  if (post.length === 0 || last === null) return post.map((g) => ({ ...g, postseason: true }));
+  const edge = nextTuesdayEdge(pool.map((g) => g.kickoff_utc).sort().pop()!);
+  return post.map((g) => ({ ...g, postseason: true, week: Math.max(last, last + 1 + Math.floor((Date.parse(g.kickoff_utc) - edge) / WEEK_MS)) }));
 }
 
 /**

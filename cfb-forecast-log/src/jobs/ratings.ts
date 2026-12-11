@@ -8,6 +8,7 @@ import { loadRatings, openDb, unchangedSources, upsertGames, upsertRatings, type
 import { requireEnv } from '../env';
 import { log, runJob } from '../log';
 import { FeiClient } from '../sources/fei';
+import { lastRegularWeek } from '../season';
 import { mapTeams } from '../teams';
 import { seasonContext } from './context';
 
@@ -33,7 +34,9 @@ runJob('ratings', async () => {
 
   // Elo "as of" the end of the previous week is what is known on Tuesday.
   // Week 1 has no prior week; omit the week param to get the latest (preseason) Elo.
-  const elo = await cfbd.elo(season, week > 1 ? week - 1 : undefined, false, true);
+  // Bowl weeks: CFBD's Elo weeks stop with the regular season, so past the first bowl week ask for the latest.
+  const lastReg = lastRegularWeek(games) ?? week;
+  const elo = await cfbd.elo(season, week > 1 && week <= lastReg + 1 ? week - 1 : undefined, false, true);
   for (const [team, r] of elo) add('elo', team, r);
 
   if (cfbdCfg.use_fpi) {

@@ -40,11 +40,11 @@ export const ScoringConfigSchema = z.object({
   news_gap_min: z.number().min(0).max(1).default(0.1),
   /**
    * Models the weekly report reads first and summarizes, in order (Drew, 2026-11-09: v5 main model,
-   * v3 market baseline, v1 raw ratings; v5.1 replaced v5 as the main model on 2026-11-12). Every other logged model is still scored, below a divider.
+   * v3 market baseline, v1 raw ratings; v5.1 replaced v5 as the main model on 2026-11-12, v5.3 replaced v5.1 on 2026-11-23). Every other logged model is still scored, below a divider.
    */
   focus_models: z.array(z.string()).optional(),
 });
-export const DEFAULT_FOCUS_MODELS = ['v5.1-fused', 'v3-anchor', 'v1-blend'];
+export const DEFAULT_FOCUS_MODELS = ['v5.3-fused', 'v3-anchor', 'v1-blend'];
 export type ScoringConfig = z.infer<typeof ScoringConfigSchema>;
 
 export const KalshiConfigSchema = z.object({
@@ -67,6 +67,8 @@ export type FeiConfig = z.infer<typeof FeiConfigSchema>;
 export const CfbdConfigSchema = z.object({
   base_url: z.string().url(),
   season_type: z.string(),
+  /** CFBD's name for the bowl and playoff feed. When set, the live schedule and lines include it (fits stay regular-season only). */
+  postseason_type: z.string().optional(),
   use_fpi: z.boolean().default(true),
   line_provider_priority: z.array(z.string()),
   cache_ttl_hours: z.object({

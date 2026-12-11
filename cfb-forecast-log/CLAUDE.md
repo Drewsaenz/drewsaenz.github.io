@@ -27,6 +27,7 @@ trading permission. Do not add order placement, even behind a flag.
 2. **Fixed snapshot times.** Forecasts are recorded only at the scheduled
    snapshot times (see Jobs). An ad-hoc run writes a row with
    `snapshot_kind = 'manual'` and manual rows are excluded from scoring.
+   The snapshot job enforces this: see "Snapshot guards" under Jobs.
 3. **Model versions are immutable.** Changing weights, inputs, or the fit =
    new `model_version` string. Old rows keep their version.
 4. **Be polite to sources.** FEI is scraped at most once per day, cached to
@@ -213,6 +214,11 @@ every snapshot; the board shows v4.1 as "the model" when its rows exist.
   v4 though the SEC report listed none of them. Coaching changes are unchanged from v4 (still noisy: the fact
   date is when a show mentioned the change, not when it happened).
 - `npm run v4:check -- --v41` previews it.
+- No report (2026-12-01, Drew; applies to v4.1 and everything layered on it, v5 to v5.3, as a wrong-data fix): news counts
+  only from the team's previous kickoff on (or the 8-day lookback, whichever is later). Season-long statuses stated earlier
+  still count. Why: UCLA has no conference report in this feed; two outlets had Ty Dieffenbach out for USC, he played, and
+  those pre-USC reports still counted him out for Indiana (6 points, a fake 7-point Indiana edge on the Tuesday snapshot).
+  Rows already logged keep what they logged.
 
 ## Model v5 (`src/model/v5.ts`, `model_version = 'v5-fused'`, approved by Drew 2026-11-09)
 
@@ -266,6 +272,86 @@ Drew's call (`DEFAULT_FOCUS_MODELS` in `src/config.ts`, model pick in `src/board
 two differ for 2 of the teams playing: Washington (a bare "Davis" now counts for Elinneus Davis) and Mississippi
 State (Amaree Williams no longer merged with Ayden Williams).
 
+## Model v5.3 (`model_version = 'v5.3-fused'`, approved by Drew 2026-11-23)
+
+v5.2's formula, coefficients and fresh-news rule, with the injury layer read through `config/model-v4.3.json`
+(`v4.3-avail`: v4.2 plus a `depth_chart` block; an input to v5.3 only, not logged as its own model). It adds one
+thing: a starting QB who lost the job without being hurt (`src/model/v43.ts`).
+
+- Why: week 12 Oklahoma-Texas A&M. About ten outlets had Brady Hart starting over Marcel Reed. The SEC report
+  listed Reed "Available" (he was healthy), which the v4.1 layering treats as the whole truth, and the extractor
+  had filed the benching under out, unknown, questionable or available by turns. v5.1 and v5.2 saw nothing.
+- Facts carry `role` (`starter | benched | competition | none`): a coach's lineup decision, separate from health.
+  New column on `news_facts`; the extraction prompt fills it and leaves the status wording alone, so v2 to v5.2
+  read the same inputs as before. Official report facts are `none`. Facts stored before 2026-11-23 were tagged by
+  `npm run news:role` (QB facts only, a short classification call over `detail`, like `news:gameref`).
+- For the team's starting QB (season pass-attempt leader), each outlet's latest word since the team's previous
+  game is one vote: benched (he is benched, or another QB is named the starter), competition (the coach has not
+  decided), or starter. A vote counts once 2 outlets cast it; the most recently corroborated vote wins, so two
+  outlets saying he starts clear a benching. One benched plus one competition outlet is a competition. "Another QB
+  will start" corroborates a benching but cannot establish one: at least one outlet must say the starter himself
+  was benched (otherwise injury replacements and "if he can't go, the backup starts" counted). Recaps
+  (`game_ref` previous) and confidence under 0.5 do not vote. The official report never enters.
+- Points: benched 3 (half the 6 for an injured starter), competition 1.5. Priors. The QB item is the larger of
+  the health penalty and this; they do not stack.
+- The fresh-news rule still applies: a starter who threw no pass in the team's previous game is dropped as
+  priced. So v5.3 moves in the first week of a benching, not the second.
+- Known gap, not addressed: "starter" is still the season attempt leader, so a new starter getting hurt counts
+  for nothing in any version.
+- `npm run v4:check -- --v43` previews the layer. Logged on every snapshot beside v5.1 and v5.2.
+- **Main model since 2026-11-23 (Drew).** Board, report focus list (`DEFAULT_FOCUS_MODELS`) and the Games tab use
+  v5.3; for games logged before it existed the board and Games tab fall back to v5.1. v5.1 and v5.2 move to
+  "Also logged, not read". v5.2 had matched v5.1 on every graded game when this was decided. The board's QB flag (`qbFlags`) is unchanged because the report's News check is scored off it.
+
+## Model v6 (`model_version = 'v6-fused'`, approved by Drew 2026-12-07)
+
+v5's formula on a corrected injury layer, refit cleanly. Built from the 2026-12-07 audit (`AUDIT-2026-12-07.md`, items 1-8 and 10).
+Logged on every snapshot beside v5.3. **Not the main model**: the board, report focus list and Games tab still read v5.3;
+switching is Drew's call (`DEFAULT_FOCUS_MODELS`, model pick in `src/board.ts` and `src/app/page.ts`).
+
+Injury layer `config/model-v4.4.json` (`v4.4-avail`: v4.3's weights, strict names and depth chart; an input to v6 only). `rules: 2`
+switches on the second revision of the layering rules; v4 to v4.3 run exactly as before (checked: identical output on all
+6,528 logged team-snapshots).
+
+- **Majority status.** The status used is the most severe one more than half of the outlets support (still at least 2
+  outlets). v4.1 took the second most severe outlet however many spoke: 25 outlets on UCLA's QB before USC, 4 saying out,
+  read as out, 6 points; he threw 35 passes.
+- **Official Out holds.** Shows and articles after a report can add to it or lower a Questionable; they cannot lower an Out.
+- **Season-long Out is cleared** when the team's latest official report after it does not list him Out, or 2 outlets have
+  since called him available or returning (recaps count here). Texas: Richard Wesley, "out for the season" on two shows, played.
+- **Same outlet, two statuses, same instant**: the more severe, not row order.
+- **Game hours** (`sources.game_hours: 4`, found in the replay, not in the audit): news posted within 4 hours after the
+  previous kickoff is about that game. Oklahoma State's QB was "questionable" in two stories an hour into the Arizona State
+  game, played, and counted against Kansas.
+- **Coaching changes** are dated by their first mention this season, per coach and direction (leaving or arriving); entries
+  of one role and direction whose mentions run into each other are one story (a misspelled name, the next interim, the
+  permanent hire). Florida State's Nov 1 firing had been "recent" through December. `coachRoleStrict` needs the title to
+  belong to the named coach: "position coach fired by head coach X", "DC hired as Cincinnati's head coach" and "Coach X has
+  not named a starter" are not head-coach changes. A change older than the coaching facts (they start 2026-11-01) is dated
+  by the first time it came up.
+- **January** belongs to the season that started the previous July (`seasonStartIso`).
+- **Depth chart**: one benched plus one undecided outlet, both after two called him the starter, is an open job.
+- **Fresh-news filter** (`alreadyOutLatest`): each outlet's latest word before the previous game (one outlet still saying
+  out or doubtful is enough, on purpose: dropping an item only moves the model toward the line), and an official report for
+  that game is the whole truth. v5.1's filter said yes on any single fact, even one taken back the next day.
+
+Fit (`npm run v6:fit`, `config/model-v6.json`; `-- --dry-run` writes nothing, `--diff` lists the rows that separate it from v5.3):
+
+- `sigmoid(a*logit(vegas) + b*logit(v1)/temper + w(h)*c*injury)`. `symmetric`: no intercept, and v1 enters as the mean of
+  the two mirror markets' logits (`symmetricV1`), so a game's two markets sum to 1.
+- One ticker per game, every scheduled snapshot, each game weighing 1 in all. v5's fit counted each game about three times.
+- `c` prior 0.1182 = 4*phi(0)/13.5: an injury point moves the model like a point of the line at pick'em (v5's 0.14105 moved
+  it like 1.3 to 1.5). Held at the prior until `min_injury_rows` (100) games carry a term. temper and the fade are v5's.
+- First fit (2026-12-07, 815 rows, 330 games, weeks 9-14): a 0.8393, b 0.1615 (priors 0.8401, 0.1599), c held (61 games
+  carry a term; freed, the data says 0.07). Leave-one-week-out Brier: v6 0.1846, priors alone 0.1845, v5.3's weights on its
+  own layer replayed 0.1844, Kalshi 0.1840, Vegas 0.1845, v1 0.1890. **The clean refit lands on the priors, and v6 does not
+  score better than v5.3 on this season's rows.** On the 79 Tuesday games v5.3 logged: v6 0.1783, v5.3 0.1736, Kalshi 0.1761;
+  that gap is three games (Tulane-North Texas, same 6 points at the smaller c; UCLA-USC, where v5.3 had the QB wrongly out
+  and UCLA lost; LSU-Texas). On the 61 games with an injury term, v6 with and without the term score the same (0.1819, 0.1820).
+  The fixes make the inputs right; whether the injury term is worth anything is still unmeasured.
+- In the replay the layer puts points on 271 team-snapshots (v4.3: 317) and coaching changes are 7% of them (17%).
+- `npm run v6:check` previews this week; `npm run v4:check -- --v44` shows the layer.
+
 ## Spread model m1 (`src/model/m1.ts`, `model_version = 'm1-margin'`, approved by Drew 2026-11-22)
 
 A point-spread model trained on final scoring margins (not a win probability turned into points). Rows go to
@@ -302,6 +388,11 @@ check ignore `previous` facts. Facts stored before 2026-11-09 have `game_ref` NU
 availability-report facts are `upcoming` (or `season` when exempt-Out). Drew approved applying this to the
 existing versions too: it removes wrong data rather than changing what the models do with right data.
 
+2026-11-30: the extraction prompt also tells the model to skip a preview's retelling of an earlier meeting between the teams
+and to return only players on this season's team. A USA TODAY SEC title game preview had recalled the 2024 game (Carson
+Beck hurt, Gunner Stockton in relief) and it was stored as a current season-ending Georgia QB fact; that row (16143) was
+tagged `previous` by hand. Same reasoning: it removes wrong data.
+
 ### `report` snapshot (Wednesday evening)
 
 `npm run snapshot:report`: the same markets as Tuesday, re-priced after the SEC's initial availability report
@@ -309,13 +400,54 @@ is ingested (cron 19:40-21:40 CT Wednesday; first run after the report writes, l
 unique index). Writes nothing unless an official report was stored in the last 24 hours. Comparing Tuesday ->
 report -> pregame Kalshi moves against v4 shows whether Kalshi lags official news.
 
+### `friday` snapshot (Friday evening, approved by Drew 2026-11-23)
+
+`npm run snapshot:friday` (cron Fri 19:40 CT, after the SEC's 19:10 update is ingested): the week's games that have
+not kicked off, re-priced with every model, `snapshot_kind = 'friday'`. Why: most lineup and injury news lands
+Thursday and Friday, after the Wednesday `report` snapshot, and by `pregame` the v5 family has faded its injury
+term to zero (week 12: the Reed benching was corroborated Friday 5pm and no snapshot weighted it). Scored like
+any other kind. Note the v5 fade is unchanged: about 20 hours before a Saturday kickoff the injury term counts at
+roughly 0.25 to 0.35, so v5.x moves a little here; v4.x (no fade) and the Friday-to-pregame Kalshi move are the
+cleaner read on whether Friday news is priced. One run per week: reruns are no-ops via the unique index.
+
+### Bowls and the playoff (approved by Drew 2026-12-07)
+
+Logged like any other week, with every model as it is. No model, weight or window was changed for them.
+
+- `postseason_type` in `config/cfbd.json`: the live schedule (`cfbd.games`) is the regular season plus CFBD's postseason
+  feed, a second call. Without the key nothing changes. The fit scripts (`historical`) stay regular season only.
+- CFBD files every bowl and playoff game under "postseason week 1". They get this project's own week numbers
+  (`withPostseasonWeeks` in `src/season.ts`): weeks run Tuesday 10:00 UTC to the next, counted on from the regular season's
+  last FBS game. 2026: week 16 is Dec 15 to 21, week 17 Dec 22 to 28, week 18 Dec 29 to Jan 4, and so on through the title
+  game. A postseason game played before that first Tuesday shares week 15. Ratings, lines, the week pointer and the `games`
+  table all use these numbers; the `postseason` flag on a game row is set by the fetch and never stored.
+- `cfbd.lines(season, week)` adds the postseason feed's lines for that week's bowls (one more call).
+- `ratings`: Elo is asked for by week through the first bowl week, then as "latest" (CFBD's Elo weeks stop with the regular season).
+- Scheduled snapshots (`tuesday`, `report`, `friday`) leave a game more than 8 days out for a later run (`tooEarlyFor`, the
+  same bound resolve voids at). A Tuesday whose next game is two weeks off logs nothing and the next Tuesday logs it. This
+  also settles audit item 14: week 1's Labor Day games are logged on the second Tuesday instead of being logged early and voided.
+- QB weeks missed (`loadV4Inputs`): in a bowl week the newest "week" is every pass thrown in the postseason so far, then the
+  regular season's last three weeks. A bowl team's previous game is found however long ago it was.
+- `snapshot:pregame` runs every 30 minutes every day (the live crontab already did; `cron.example`, `src/scheduler.ts` and
+  the tracker now say so, and the tracker counts a game missed on any day of the week).
+- `report` still needs an SEC availability report from the last 24 hours, so it will usually write nothing in December.
+- FCS playoff games and the Celebration Bowl map to their Kalshi markets and are skipped: no ratings.
+- `npm run export` now includes the team's bowl or playoff game.
+- Known weak spots, left alone: the injury layer was built for a weekly rhythm. News older than 8 days at a snapshot counts
+  only when stated season-long, so an opt-out or portal entry announced three weeks before a bowl can drop out; first-half
+  suspensions are stored as "out"; `resolve` runs Sunday and Monday, so a Tuesday bowl is graded five days later. Bowl rows
+  are scored with everything else; the report has no separate postseason table.
+- Dry check on a copy of the database (2026-12-07): all 92 open Kalshi markets mapped, 82 priced (Army-Navy and 40 bowl and
+  first-round games, a line on every one), 10 FCS markets skipped.
+
 ## Jobs (`npm run <name>`)
 
 | Job        | When (America/Chicago)          | Does |
 |------------|----------------------------------|------|
-| `ratings`  | Tue 06:00                        | Pull SP+, Elo, FPI from CFBD; scrape FEI; upsert `ratings` |
-| `snapshot:tuesday` | Tue 07:00                | Pull games + lines + Kalshi markets for the week; write one `forecasts` row per market, `snapshot_kind='tuesday'` |
-| `snapshot:pregame` | every 30 min Thu–Sat     | For games kicking off in the next 90 min with no `pregame` row yet, write a `pregame` row |
+| `ratings`  | Tue 06:00, re-pulled Tue 12:00 and Wed 06:00 | Pull SP+, Elo, FPI from CFBD; scrape FEI (same-day reruns read the cached page); upsert `ratings`. The re-pulls catch sources that post late (2026-11-24: SP+ had not updated by Tuesday's snapshot) and feed the report, Friday and pregame snapshots; Tuesday rows keep what they logged |
+| `snapshot:tuesday` | Tue 07:00, retry Tue 12:30 | Pull games + lines + Kalshi markets for the week; write one `forecasts` row per market, `snapshot_kind='tuesday'` |
+| `snapshot:friday`  | Fri 19:40                | Same markets as Tuesday that have not kicked off, `snapshot_kind='friday'` |
+| `snapshot:pregame` | every 30 min, every day  | For games kicking off in the next 90 min with no `pregame` row yet, write a `pregame` row |
 | `resolve`  | Sun 06:00 and Mon 06:00          | Pull completed games; fill `outcome` + `resolved_at` on all pending rows. Rows that can't be graded fairly (game cancelled, moved to another week, dropped by CFBD, or a pregame row whose kickoff later moved) go to `forecast_voids` instead (rules in `src/grading.ts`) |
 | `report`   | Mon 06:30                        | Score everything resolved; write `reports/YYYY-WW.md` |
 
@@ -325,14 +457,55 @@ Reliability notes (2026-11-12):
 - `ratings` fetches SP+, Elo and FPI fresh, never from the cache, and warns when a
   source is identical to the week before (week 10 ran on week 9's SP+). The
   tracker shows the same warning.
-- A Kalshi market dated after the last scheduled game (bowls, playoff) is skipped
-  with a warning. Any other unmapped market still fails the snapshot.
+- Pregame only (Drew, 2026-11-25): when CFBD fails, the "anything kicking off soon?" check uses the
+  cached schedule if it is under 24 h old, with a warning, instead of failing (22 transient pregame failures
+  by week 13, none of which missed a game). A game that is due still needs CFBD's lines, so that run fails
+  loud as before. Every other job and schedule read still fails on a CFBD error.
+- A Kalshi market with a valid team name, no CFBD game, and a date more than 36 h
+  after the snapshot week's last kickoff (next week's title games or FCS playoffs
+  before CFBD lists them, bowls) is skipped with a warning. Any other unmapped
+  market still fails the snapshot. (2026-11-28: the bound was the season's last
+  game, Army-Navy, so the Dec 4-5 markets failed every pregame run from 10:30 AM
+  CT and 49 week 13 games got no pregame row. Missed pregame rows are not
+  backfilled; those games keep their Tuesday and Friday rows.)
+- Home/away swaps (2026-12-03): CFBD moved the neutral-site Big Ten title game from UCLA-home to Indiana-home
+  after the Tuesday snapshot. Bovada's line stayed written for UCLA-home (+14) while DraftKings flipped (-14), and
+  Bovada wins the provider priority, so the Wednesday `report` rows logged Indiana as a 14-point underdog (board:
+  "UCLA +65"). Now a stored game keeps its first orientation (`keepOrientation` in `src/db.ts`, points swapped
+  too), lines are turned to it, and when books disagree on the favorite by 6+ points the snapshot keeps the book
+  that agrees with the Kalshi favorite and warns (`isFlippedLine` / `resolveFlippedLine` in `src/sources/cfbd.ts`).
+  The game row was turned back to UCLA-home by hand (backup `data/forecasts.backup-2026-12-03.db`).
 - The tracker warns when `news:extract` or `news:availability` fails three times
   in a row, and when any other job's latest run failed.
+- Audit 2026-12-07 (`AUDIT-2026-12-07.md` lists what was fixed and what is still open, including model-logic
+  findings that need Drew's decision). Fixed that day: a Kalshi market for a real team with no CFBD game within 4
+  days of the market date is skipped with a warning (the Celebration Bowl sits inside Army-Navy week and would have
+  failed its snapshots; only with the week bound, so a market a day or two off a real game still fails); roster
+  rule 5 in `src/players.ts` (first name equal + last-name consonant skeleton within one edit + one candidate + no
+  position conflict: "Trevor Guzby" is Trevor Goosby); the board and the picks line lookup leave out voided rows;
+  `news:extract` defaults to Haiku (`NEWS_MODEL`), as the cron runs it.
 
 Every job is idempotent: re-running it in the same window must not create
 duplicate rows (enforce with a UNIQUE index on
 `(game_id, ticker, snapshot_kind, model_version)` for non-manual kinds).
+
+Snapshot guards (2026-12-08, audit items 11 to 13; times in `src/schedule.ts`, America/Chicago):
+- **Windows.** `tuesday` is written only Tuesday 07:00 to 13:00, `report` Wednesday 19:30 to 23:00, `friday` Friday
+  19:30 to 23:00. Cron fires at the start; the rest is room for one rerun after a failure (Tuesday's reaches past the
+  12:00 ratings re-pull, and cron retries `snapshot:tuesday` at 12:30: a no-op when the 07:00 run wrote, since a game
+  with Tuesday rows gets no more). Outside its window the run is refused before anything is fetched: exit 2, nothing written,
+  not recorded as a failed job. `npm run snapshot:<kind> -- --force` prices that kind's games anyway and stores the
+  rows as `manual` (job name `snapshot:manual`), so they are never scored. Weeks 9 and 12 have Tuesday rows written by
+  hand at 1:34 and 1:48 PM; they stay as logged.
+- **Ratings from this week's pull.** `tuesday`, `report` and `friday` write nothing when the week's ratings were last
+  pulled before this week's Tuesday 06:00 pull (week 13: that pull failed and the snapshot priced 69 games on a
+  Saturday-night preview's ratings). Fix: `npm run ratings`, then the snapshot again inside its window. `pregame`
+  logs on them with a warning, because a pregame row cannot be retaken; so do manual rows. A missed re-pull (Tue
+  12:00, Wed 06:00) is a warning for every kind. A pull counts as due 30 minutes after its scheduled time.
+- **One snapshot per game and kind.** A game that already has a row of a non-manual kind gets no more rows of that
+  kind, whatever the model or ticker. The unique index only stops the same model twice, so a rerun used to add rows
+  for a model added since at the rerun's time and prices (one game: App State-Georgia State, week 10 pregame, v4.1
+  rows 30 minutes after the rest). A new model's first rows of a kind come at the next snapshot of that kind.
 
 ### `export` (on demand; Drew's season book runs it)
 
@@ -352,7 +525,9 @@ data/jobs.log, caffeinate and cron checks, counts). Its only actions are the fix
 (preview = ratings + snapshot:manual + tracker; grade = resolve + tracker; tracker; git pull --ff-only), one at
 a time, POSTs from other origins refused. It writes nothing itself and has no order or Kalshi-auth code.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet
-only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Cron `@reboot` starts it at login.
+only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Two crontab `@reboot` lines (added 2026-11-30;
+there were none before, whatever this file said) start `caffeinate -is` and `npm run -s app` (output to `data/app.log`)
+after a restart. If either is missing after a reboot, run `npm run app` and `nohup caffeinate -is >/dev/null 2>&1 &` by hand.
 
 ### `publish`: shareable page (cron, or on demand)
 
@@ -372,9 +547,9 @@ normal quantile. No line, no availability. Reads only: no rows, no model_version
 
 ### Which models to read (Drew, 2026-11-09)
 
-Read three: **v5.1-fused** (main model; v5-fused until 2026-11-12), **v3-anchor** (market baseline), **v1-blend** (raw-ratings check). The others
+Read three: **v5.3-fused** (main model; v5-fused until 2026-11-12, v5.1-fused until 2026-11-23), **v3-anchor** (market baseline), **v1-blend** (raw-ratings check). The others
 (v2, v4, v4.1) keep logging but are not read. The weekly report puts the three first, summarizes only them, and
-scores the rest below an "Also logged, not read" divider (`focus_models` in config/scoring.json overrides the
+scores the rest (v6-fused included, until Drew switches to it) below an "Also logged, not read" divider (`focus_models` in config/scoring.json overrides the
 default list in `src/config.ts`). The tracker board shows v5 as "the model" once its rows exist.
 
 ## Scoring (`src/score.ts`)
@@ -453,6 +628,34 @@ TZ=America/Chicago
 - Changing any constant in `config/` after the first snapshot has been written.
 - Adding a new rating source (needs a new `model_version`).
 - Anything touching Kalshi auth or order endpoints (answer is no in v1).
+
+## Picks scorecard (claims layer, phase 1; approved by Drew 2026-11-23)
+
+What shows and articles pick for upcoming games, graded after the games (`src/picks.ts`, `scripts/picks.ts`). The point
+is to learn which sources, if any, beat the line. **No model reads picks.** Making a source or claim type a model
+input is phase 3, needs a few hundred graded examples and a new `model_version`, and needs asking.
+
+- `npm run picks:extract` (Haiku; not on cron): windows that sound like a pick (`PICK_RE`) go to one
+  extraction call per transcript; rows land in `picks` (append-only, triggers refuse update and delete). `pick_runs`
+  remembers each file by hash, including files with no pick windows. `--dry-run` sizes a job with no API calls.
+- Kinds: spread, moneyline, total over/under, team total over/under, lean. Fields: channel, collection, host when
+  the text names one (rare: captions do not label speakers), stated line, strength, quote.
+- A pick maps to the first game between its two teams that kicks off after the publish time, within 9 days
+  (`mapPickToGame`). Mascots fall away in `resolvePickTeam`. Unmatched picks are stored with `game_id` NULL and
+  never graded; a recap published after the game cannot match.
+- Grades are computed at read time (`gradePick`), never stored. Spread picks grade against the stated line when it
+  is within 6 points of the logged Vegas line, else the Vegas line (the last non-manual snapshot's `vegas_spread`
+  before kickoff). Totals and team totals need a stated number. Games this project never snapshotted have no Vegas
+  line, so a spread pick there grades only with a stated line.
+- One episode picking both sides of a game on the same board with no named host is a panel disagreeing; those
+  picks are stored and set aside (`conflictedIds`).
+- Leaderboard per channel and per collection: against the spread, straight up, underdogs picked, totals, leans.
+  `npm run picks:report`, a "Picks scorecard" section in the weekly report, and the Picks tab in Forecast Desk.
+  Break-even against the spread is 52.4%.
+- First backfill 2026-11-23 over transcripts published since 2026-10-20, stopped at 2,831 of 3,293 files when the API
+  balance ran low; Drew chose to leave the rest (348 files with pick windows, `npm run picks:extract` resumes it).
+  No picks cron is installed: extraction runs only when started by hand.
+- Not built: phase 2 (matchup claims tied to a CFBD stat).
 
 ## Transcripts (context, and the input to the injury layer of v2, v4, v4.1 and v5)
 

@@ -6,6 +6,7 @@
 import type { Db } from '../db';
 import type { CfbdClient } from '../sources/cfbd';
 import type { Starter } from './v2';
+import { applyDepthChart, depthChart } from './v43';
 import { buildImportance, coachChanges, latestStatuses, nameMatcher, teamAdjustment, weeksMissed, type ImportanceIndex, type ModelV4Config, type StatRow, type TeamAdjustment } from './v4';
 
 export interface V4Inputs {
@@ -17,7 +18,14 @@ export interface V4Inputs {
 export async function loadV4Inputs(cfbd: CfbdClient, cfg: ModelV4Config, season: number, week: number): Promise<V4Inputs> {
   const [rush, rec, def] = [await cfbd.playerStats(season, 'rushing'), await cfbd.playerStats(season, 'receiving'), await cfbd.playerStats(season, 'defensive')];
   const weekly: StatRow[][] = [];
-  for (let w = week - 1; w >= 1 && w >= week - cfg.qb.weeks_checked; w--) weekly.push(await cfbd.playerStats(season, 'passing', { start: w, end: w }));
+  // Bowl weeks are this project's own numbers, and a bowl team's last game can be a month back. So in the
+  // postseason the newest "week" is everything thrown in bowls and playoff games so far (for a team that has
+  // already played one, that is its previous game or games), followed by the regular season's last weeks.
+  // Live snapshots only see games already played; a later replay of an early bowl week sees the whole postseason.
+  const lastReg = await cfbd.lastRegularWeek(season);
+  if (week > lastReg) weekly.push(await cfbd.playerStats(season, 'passing', undefined, true));
+  const from = Math.min(week - 1, lastReg);
+  for (let w = from; w >= 1 && w > from - cfg.qb.weeks_checked; w--) weekly.push(await cfbd.playerStats(season, 'passing', { start: w, end: w }));
   return { importance: buildImportance(rush, rec, def), weekly };
 }
 
@@ -25,7 +33,8 @@ export async function loadV4Inputs(cfbd: CfbdClient, cfg: ModelV4Config, season:
 export function adjustmentFor(db: Db, cfg: ModelV4Config, inputs: V4Inputs, starters: Map<string, Starter>, team: string, atIso: string): TeamAdjustment {
   const starter = starters.get(team);
   const missed = starter ? weeksMissed(inputs.weekly, team, starter.player, nameMatcher(cfg)) : 0;
-  return teamAdjustment(cfg, team, latestStatuses(db, cfg, team, atIso), inputs.importance, starter, missed, coachChanges(db, cfg, team, atIso));
+  const adj = teamAdjustment(cfg, team, latestStatuses(db, cfg, team, atIso), inputs.importance, starter, missed, coachChanges(db, cfg, team, atIso));
+  return cfg.depth_chart ? applyDepthChart(cfg, adj, depthChart(db, cfg, team, starter, atIso)) : adj;
 }
 
 /** "Texas -3.4 (Smothers RB out 1.4, Simmons EDGE questionable 0.4, ...)" for logs. */

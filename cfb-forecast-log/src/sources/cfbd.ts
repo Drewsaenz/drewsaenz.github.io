@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { loadCfbdConfig, type CfbdConfig } from '../config';
 import { log } from '../log';
 import { CACHE_DIR } from '../paths';
+import { lastRegularWeek, withPostseasonWeeks } from '../season';
 import type { GameRow } from '../types';
 import { getJson } from '../util/http';
 
@@ -61,11 +62,15 @@ const CfbdPlayerStats = z.array(z.object({ player: z.string(), team: z.string(),
 
 export interface GameLines {
   game_id: number;
+  /** CFBD's home team for these lines; the spreads below are from its perspective. */
+  home_team: string;
   /** Home-perspective spread from the preferred provider, or null if no book posted one. */
   spread: number | null;
   /** That book's over/under, or null. */
   total: number | null;
   provider: string | null;
+  /** Every book's posted spread, home perspective, for the flipped-line check (`resolveFlippedLine`). */
+  books: { provider: string; spread: number }[];
 }
 
 /** SP+ offense and defense, in points a game against an average opponent. */
@@ -111,11 +116,13 @@ export class CfbdClient {
    * be reached at all, falls back to the last cached copy (up to STALE_MAX_HOURS
    * old) with a warning. Used only for season player stats and rosters, where a
    * day-old copy is fine; schedules, lines and ratings never fall back. With
-   * `'slow'`, only the longer timeout applies (the whole-season schedule: ~3,700
-   * games, which timed out at 30s on 2026-11-22 and failed resolve). A response
+   * `'slow'`, only the longer timeout applies (the whole-season schedule and the ratings: ~3,700
+   * games timed out at 30s on 2026-11-22 and failed resolve; /ratings/sp did the same on 2026-11-24 and failed ratings).
+   * `staleMaxHours` lets one caller accept a cached copy up to that age when CFBD fails (the pregame
+   * schedule check; Drew 2026-11-25). A response
    * that arrives but fails validation still throws (hard rule 5).
    */
-  private async get<T>(endpoint: string, params: Record<string, string | number>, schema: z.ZodType<T>, ttlHours: number, big: boolean | 'slow' = false): Promise<T> {
+  private async get<T>(endpoint: string, params: Record<string, string | number>, schema: z.ZodType<T>, ttlHours: number, big: boolean | 'slow' = false, staleMaxHours = 0): Promise<T> {
     const qs = Object.entries(params)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
@@ -139,7 +146,8 @@ export class CfbdClient {
       body = await getJson(url, { headers: { Authorization: `Bearer ${this.apiKey}` }, ...(big ? { timeoutMs: BIG_TIMEOUT_MS } : {}) });
     } catch (err) {
       const ageH = cached ? (Date.now() - Date.parse(cached.fetched_at)) / 3_600_000 : Infinity;
-      if (big !== true || !cached || ageH > STALE_MAX_HOURS) throw err;
+      const maxH = big === true ? STALE_MAX_HOURS : staleMaxHours;
+      if (!maxH || !cached || ageH > maxH) throw err;
       log.warn(`CFBD ${endpoint} ${qs} unreachable (${(err as Error).message}); using the cached copy from ${ageH.toFixed(0)}h ago`);
       return schema.parse(camelKeys(cached.body));
     }
@@ -148,10 +156,27 @@ export class CfbdClient {
     return parsed;
   }
 
-  /** Whole-season regular-season schedule (one call; cached). */
-  async games(season: number, opts: { historical?: boolean } = {}): Promise<GameRow[]> {
+  /**
+   * Whole-season schedule (cached): the regular season, plus bowls and the playoff when
+   * `postseason_type` is configured (a second call). Postseason games carry this project's own
+   * week numbers (`withPostseasonWeeks`). `historical` (the fit scripts) is regular season only.
+   */
+  async games(season: number, opts: { historical?: boolean; staleMaxHours?: number } = {}): Promise<GameRow[]> {
+    const regular = await this.schedule(season, this.cfg.season_type, opts);
+    if (opts.historical || !this.cfg.postseason_type) return regular;
+    return [...regular, ...withPostseasonWeeks(regular, await this.schedule(season, this.cfg.postseason_type, opts))];
+  }
+
+  /** The regular season's last week (highest week of a regular-season game with an FBS team). */
+  async lastRegularWeek(season: number): Promise<number> {
+    const last = lastRegularWeek(await this.schedule(season, this.cfg.season_type, {}));
+    if (last === null) throw new Error(`CFBD returned no regular-season games for ${season}`);
+    return last;
+  }
+
+  private async schedule(season: number, seasonType: string, opts: { historical?: boolean; staleMaxHours?: number }): Promise<GameRow[]> {
     const ttl = opts.historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.games;
-    const raw = await this.get('/games', { year: season, seasonType: this.cfg.season_type }, CfbdGames, ttl, 'slow');
+    const raw = await this.get('/games', { year: season, seasonType }, CfbdGames, ttl, 'slow', opts.staleMaxHours ?? 0);
     return raw.map((g) => ({
       game_id: g.id,
       season: g.season,
@@ -168,15 +193,27 @@ export class CfbdClient {
     }));
   }
 
-  /** Lines for one week, or the whole season when `week` is omitted (one call; used by the v3 backtest). */
+  /**
+   * Lines for one week, or the whole regular season when `week` is omitted (one call; used by the v3 backtest).
+   * For a week that holds bowl or playoff games, their lines come from the postseason feed (one more call,
+   * which returns every postseason game; only that week's are kept).
+   */
   async lines(season: number, week?: number, historical = false): Promise<GameLines[]> {
     const params: Record<string, string | number> = { year: season, seasonType: this.cfg.season_type };
     if (week !== undefined) params.week = week;
     const ttl = historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.lines;
     const raw = await this.get('/lines', params, CfbdLines, ttl, week === undefined ? 'slow' : false);
+    if (week !== undefined && !historical && this.cfg.postseason_type) {
+      const ids = new Set((await this.games(season)).filter((g) => g.postseason && g.week === week).map((g) => g.game_id));
+      if (ids.size > 0) {
+        const post = await this.get('/lines', { year: season, seasonType: this.cfg.postseason_type }, CfbdLines, ttl, 'slow');
+        raw.push(...post.filter((g) => ids.has(g.id)));
+      }
+    }
     return raw.map((g) => {
       const pick = pickLine(g.lines, this.cfg.line_provider_priority);
-      return { game_id: g.id, spread: pick?.spread ?? null, total: pick?.overUnder ?? null, provider: pick?.provider ?? null };
+      const books = g.lines.filter((l) => typeof l.spread === 'number' && Number.isFinite(l.spread)).map((l) => ({ provider: l.provider, spread: l.spread as number }));
+      return { game_id: g.id, home_team: g.homeTeam, spread: pick?.spread ?? null, total: pick?.overUnder ?? null, provider: pick?.provider ?? null, books };
     });
   }
 
@@ -186,14 +223,14 @@ export class CfbdClient {
    */
   async sp(season: number, historical = false, fresh = false): Promise<TeamRatings> {
     const ttl = fresh ? 0 : historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.ratings;
-    const raw = await this.get('/ratings/sp', { year: season }, CfbdSp, ttl);
+    const raw = await this.get('/ratings/sp', { year: season }, CfbdSp, ttl, 'slow');
     return toMap(raw.filter((r) => r.team !== 'nationalAverages').map((r) => [r.team, r.rating]));
   }
 
   /** SP+ offense and defense ratings (the same /ratings/sp call as sp(), so no extra budget when cached). */
   async spUnits(season: number, historical = false): Promise<SpUnits> {
     const ttl = historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.ratings;
-    const raw = await this.get('/ratings/sp', { year: season }, CfbdSpUnits, ttl);
+    const raw = await this.get('/ratings/sp', { year: season }, CfbdSpUnits, ttl, 'slow');
     const avgRow = raw.find((r) => r.team === 'nationalAverages');
     const avg = avgRow?.offense?.rating;
     if (typeof avg !== 'number') throw new Error(`CFBD /ratings/sp ${season} has no nationalAverages offense rating`);
@@ -208,7 +245,7 @@ export class CfbdClient {
 
   async fpi(season: number, historical = false, fresh = false): Promise<TeamRatings> {
     const ttl = fresh ? 0 : historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.ratings;
-    const raw = await this.get('/ratings/fpi', { year: season }, CfbdFpi, ttl);
+    const raw = await this.get('/ratings/fpi', { year: season }, CfbdFpi, ttl, 'slow');
     return toMap(raw.map((r) => [r.team, r.fpi]));
   }
 
@@ -226,8 +263,9 @@ export class CfbdClient {
    * Season player stats for one category (rushing, receiving, defensive, passing),
    * optionally limited to a week range. One call for every team; cached like ratings.
    */
-  async playerStats(season: number, category: string, weeks?: { start: number; end: number }): Promise<{ player: string; team: string; position: string | null; statType: string; stat: number }[]> {
-    const params: Record<string, string | number> = { year: season, category, seasonType: this.cfg.season_type };
+  async playerStats(season: number, category: string, weeks?: { start: number; end: number }, postseason = false): Promise<{ player: string; team: string; position: string | null; statType: string; stat: number }[]> {
+    if (postseason && !this.cfg.postseason_type) return [];
+    const params: Record<string, string | number> = { year: season, category, seasonType: postseason ? this.cfg.postseason_type! : this.cfg.season_type };
     if (weeks) {
       params.startWeek = weeks.start;
       params.endWeek = weeks.end;
@@ -247,7 +285,7 @@ export class CfbdClient {
     const ttl = fresh ? 0 : historical ? this.cfg.cache_ttl_hours.historical : this.cfg.cache_ttl_hours.ratings;
     const params: Record<string, string | number> = { year: season };
     if (week !== undefined) params.week = week;
-    const raw = await this.get('/ratings/elo', params, CfbdElo, ttl);
+    const raw = await this.get('/ratings/elo', params, CfbdElo, ttl, 'slow');
     return toMap(raw.map((r) => [r.team, r.elo]));
   }
 }
@@ -263,6 +301,29 @@ function toMap(pairs: [string, number][]): TeamRatings {
  * posted spread, else the first line with a spread. CFBD does not expose a
  * per-line "updated" timestamp, so priority order stands in for recency.
  */
+/**
+ * Books that disagree on the favorite by at least this many points are not a market disagreement:
+ * one of them is still written for the old home team. 2026-12-03: CFBD made Indiana the home team
+ * of the neutral-site Big Ten title game; DraftKings showed -14, Bovada still +14 (written for UCLA at
+ * home), and Bovada is ahead in the priority list, so the report snapshot logged Indiana as a 14-point dog.
+ */
+export const FLIPPED_LINE_GAP = 6;
+
+export function isFlippedLine(books: { provider?: string; spread: number }[]): boolean {
+  const s = books.map((b) => b.spread);
+  return s.some((x) => x < 0) && s.some((x) => x > 0) && Math.max(...s) - Math.min(...s) >= FLIPPED_LINE_GAP;
+}
+
+/**
+ * For a flipped line, keep the books whose favorite matches the Kalshi market (`homeProb` = the home
+ * team's mid) and pick among them by priority. No market quote, or a market at 50/50: no line (null).
+ */
+export function resolveFlippedLine(books: { provider: string; spread: number }[], priority: string[], homeProb: number | null): number | null {
+  if (homeProb === null || homeProb === 0.5) return null;
+  const agree = books.filter((b) => (homeProb > 0.5 ? b.spread < 0 : b.spread > 0));
+  return pickLine(agree, priority)?.spread ?? null;
+}
+
 export function pickLine<T extends { provider: string; spread?: number | null }>(lines: T[], priority: string[]): T | null {
   const withSpread = lines.filter((l) => typeof l.spread === 'number' && Number.isFinite(l.spread));
   for (const p of priority) {

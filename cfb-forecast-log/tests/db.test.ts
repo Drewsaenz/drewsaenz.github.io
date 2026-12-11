@@ -65,3 +65,16 @@ test('unchangedSources names a source whose ratings did not move', () => {
   assert.deepEqual(unchangedSources(prev, rows), ['sp']);
   assert.deepEqual(unchangedSources(new Map(), rows), []);
 });
+
+test('upsertGames keeps the stored home/away when CFBD swaps them later, points included', async () => {
+  const { openDb, upsertGames, keepOrientation } = await import('../src/db');
+  const { game } = await import('./helpers');
+  const db = openDb(':memory:');
+  upsertGames(db, [game({ game_id: 9, home_team: 'UCLA', away_team: 'Indiana', neutral_site: 1 })]);
+  const swapped = game({ game_id: 9, home_team: 'Indiana', away_team: 'UCLA', neutral_site: 1, home_points: 31, away_points: 10, completed: 1 });
+  const [kept] = keepOrientation(db, [swapped]);
+  assert.deepEqual([kept.home_team, kept.away_team, kept.home_points, kept.away_points], ['UCLA', 'Indiana', 10, 31]);
+  upsertGames(db, [swapped]);
+  const row = db.prepare('SELECT home_team, away_team, home_points, away_points FROM games WHERE game_id = 9').get();
+  assert.deepEqual(row, { home_team: 'UCLA', away_team: 'Indiana', home_points: 10, away_points: 31 });
+});
