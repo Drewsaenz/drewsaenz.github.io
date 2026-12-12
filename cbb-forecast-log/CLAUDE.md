@@ -31,6 +31,12 @@ tracker, publish. Phase 2 designs need Drew's OK first, as in the CFB project.
 - Seasons are numbered by the year they end (2025-26 = 2026; the season under way in Dec 2026 is **2027**). `checkSeason` fails loud if the feed disagrees.
 - Date-range endpoints (`/games`, `/games/teams`, `/games/players`, `/lines`) are pulled in 3-day windows (players: 1 day).
   The API's row cap is undocumented: a response of `SPLIT_AT` (1000) rows or more is split in half and refetched.
+  Both ends of the date filter are inclusive, so a window runs 00:00:00 to 23:59:59 UTC of its last day (the first
+  version ended at the next midnight, a 7 pm ET tip, and got those games twice; upserts kept the tables right).
+- First real run (2026-12-12, season 2027): 146 calls for backfill + ratings history + one `daily`. Every response passed
+  validation unchanged. 2,156 games (D1 plus non-D1 opponents; 1,722 final D1 vs D1), pre-game Elo on every one, a box
+  score for every final game, lines from Draft Kings and Bovada on 1,716 games (posted on game day: future dates have
+  none), 365 D1 teams. `/ratings/history` labels Nov 2-18 `replay` (rebuilt later) and Nov 19 on `published`.
 - Windows that ended 3+ days ago are final: cached in `data/cache/cbbd/` and recorded in `sync_done`, never fetched again.
 - `/ratings/history`: daily point-in-time adjusted efficiency + SRS (`ratings_daily`). Tier 2 has the current season
   only; earlier seasons need Tier 3. This is the leak-free rating input for the current season.

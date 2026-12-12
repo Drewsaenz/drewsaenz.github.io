@@ -140,7 +140,7 @@ export async function backfillSeason(db: Db, api: Cbbd, season: number, opts: { 
   const r = seasonRange(season);
   const range = { from: r.from, to: r.to < today(now) ? r.to : day(today(now), -1) };
   const out: Record<string, number> = {};
-  out.teams = await syncTeams(db, api, season);
+  out.team_list = await syncTeams(db, api, season); // `teams` below is the box scores
   for (const kind of ['games', 'teams', 'lines', ...(opts.players ? ['players'] : [])] as Kind[]) {
     out[kind] = await syncRange(db, api, kind, range, { season, now, log: opts.log });
   }

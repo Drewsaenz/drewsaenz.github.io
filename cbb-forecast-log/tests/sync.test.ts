@@ -38,7 +38,7 @@ test('season dates and windows', () => {
   assert.equal(seasonFor(new Date('2026-12-12T00:00:00Z')), 2027);
   assert.equal(seasonFor(new Date('2026-03-15T00:00:00Z')), 2026);
   assert.deepEqual(windows('2025-11-01', '2025-11-07', 3), [{ from: '2025-11-01', to: '2025-11-03' }, { from: '2025-11-04', to: '2025-11-06' }, { from: '2025-11-07', to: '2025-11-07' }]);
-  assert.deepEqual(rangeQuery({ from: '2025-11-01', to: '2025-11-03' }), { startDateRange: '2025-11-01T00:00:00Z', endDateRange: '2025-11-04T00:00:00Z' });
+  assert.deepEqual(rangeQuery({ from: '2025-11-01', to: '2025-11-03' }), { startDateRange: '2025-11-01T00:00:00Z', endDateRange: '2025-11-03T23:59:59Z' });
   assert.throws(() => checkSeason(2026, [2026, 2025]), /season numbering assumption/);
 });
 
@@ -62,7 +62,7 @@ test('a window that looks capped is split and refetched', async () => {
     const a = url.searchParams.get('startDateRange')!.slice(0, 10);
     const b = url.searchParams.get('endDateRange')!.slice(0, 10);
     const days = (Date.parse(b) - Date.parse(a)) / 86_400_000;
-    return days > 1 ? Array.from({ length: SPLIT_AT }, (_, i) => game(i + 1, a)) : [game(Number(a.replace(/-/g, '')), a)];
+    return days >= 1 ? Array.from({ length: SPLIT_AT }, (_, i) => game(i + 1, a)) : [game(Number(a.replace(/-/g, '')), a)];
   });
   const r = await fetchWindow(api, GameSchema, '/games', { from: '2025-11-01', to: '2025-11-03' }, false);
   assert.equal(r.parsed.length, 3); // three one-day windows after splitting

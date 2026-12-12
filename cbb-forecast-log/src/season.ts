@@ -31,8 +31,12 @@ export function windows(from: string, to: string, size: number): { from: string;
   return out;
 }
 
-/** CBBD date filters take a start and end timestamp; the end is exclusive here (next midnight). */
-export const rangeQuery = (w: { from: string; to: string }) => ({ startDateRange: `${w.from}T00:00:00Z`, endDateRange: `${day(w.to, 1)}T00:00:00Z` });
+/**
+ * CBBD date filters take a start and end timestamp, both inclusive (checked on the 2027 backfill: a 3-day window
+ * ending at the next midnight also returned that midnight's games, and 00:00 UTC is a 7 pm ET tip, so about one game
+ * in ten came back in two windows). The window ends at 23:59:59 of its last day.
+ */
+export const rangeQuery = (w: { from: string; to: string }) => ({ startDateRange: `${w.from}T00:00:00Z`, endDateRange: `${w.to}T23:59:59Z` });
 
 export function checkSeason(expected: number, seen: number[]): void {
   const bad = [...new Set(seen.filter((s) => s !== expected))];
