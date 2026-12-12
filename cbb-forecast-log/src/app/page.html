@@ -97,6 +97,15 @@ details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;c
 .old{padding:6px 0 6px 10px;margin-top:6px;border-top:1px dashed var(--line);font-size:13px}.old .pill{margin-left:0}
 .nsum{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.nsum .pill{margin-left:0}
 @media (max-width:600px){.pl{grid-template-columns:1fr}}
+.nbar{position:relative;display:inline-block;width:110px;height:8px;vertical-align:middle;margin-left:10px;background:var(--soft);border-radius:4px}
+.nbar i{position:absolute;top:0;height:8px;border-radius:4px;background:var(--s1)}.nbar i.neg{background:var(--muted);opacity:.55}.nbar b{position:absolute;top:-3px;width:1px;height:14px;background:var(--muted);opacity:.6}
+.rk{font-size:11px;color:var(--muted);font-weight:400;margin-left:4px}
+.tm-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}.tm-head h2{font-size:24px;letter-spacing:-.01em;margin:0}
+.back{font:inherit;font-size:13px;background:none;border:0;padding:0;color:var(--muted);cursor:pointer;margin-bottom:8px}.back:hover{color:var(--ink)}
+.stats.five{grid-template-columns:repeat(4,1fr)}
+.wl{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;font-size:11px;font-weight:700;color:#fff;margin-right:8px}.wl.w{background:var(--ok)}.wl.l{background:var(--bad)}.wl.n{background:var(--line);color:var(--muted)}
+tr.next>td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+@media (max-width:600px){.nbar{display:none}.stats.five{grid-template-columns:repeat(2,1fr)}}
 .show-s{display:none}@media (max-width:600px){.hide-s{display:none}.show-s{display:block}th,td{padding:6px 4px}}
 </style></head>
 <body>
@@ -118,8 +127,8 @@ details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;c
 
 <section id="tab-teams" hidden>
   <div class="card" id="tm-list-card"><h2>Teams</h2>
-    <div class="small" id="tm-note"></div>
-    <div class="row" style="margin-top:10px"><input type="text" id="tm-q" placeholder="Search team or conference" style="flex:1;min-width:140px"></div>
+    <p class="lede" id="tm-note"></p>
+    <div class="row" style="margin-top:10px"><select id="tm-conf" aria-label="Conference"><option value="">All conferences</option></select><input type="text" id="tm-q" placeholder="Search team" style="flex:1;min-width:140px"></div>
     <div class="scroll" id="tm-table"></div></div>
   <div id="tm-detail"></div>
 </section>
@@ -297,23 +306,50 @@ function loadGame(id){get('/cbb/api/game?id='+id).then(function(g){if(g.error){r
 
 /* ---------- Teams ---------- */
 var tms=null;
-function loadTeams(){get('/cbb/api/teams').then(function(d){tms=d;$('tm-note').textContent='Season '+(d.season-1)+'-'+String(d.season).slice(2)+'. Efficiency ratings as of '+d.ratings_date+': points per 100 possessions, adjusted for opponents. Pick a team for its schedule, rotation and news.';renderTeams()})}
-function renderTeams(){var q=$('tm-q').value.toLowerCase();
-  var rows=tms.teams.filter(function(t){return!q||(t.school+' '+(t.conference||'')).toLowerCase().indexOf(q)>=0}).slice(0,q?400:60).map(function(t){
-    return '<tr class="click" data-id="'+t.id+'"><td class="n">'+t.rank+'</td><td><b>'+esc(t.school)+'</b>'+(t.out_now?'<span class="pill bad">'+t.out_now+' out</span>':'')+'</td><td class="hide-s">'+esc(t.conference||'')+'</td><td class="n">'+t.w+'-'+t.l+'</td><td class="n b">'+num(t.net)+'</td><td class="n hide-s">'+num(t.off)+'</td><td class="n hide-s">'+num(t.def)+'</td></tr>'});
-  $('tm-table').innerHTML=table('<th class="n">#</th><th>Team</th><th class="hide-s">Conference</th><th class="n">Record</th><th class="n">Net</th><th class="n hide-s">Offense</th><th class="n hide-s">Defense</th>',rows)+(q?'':'<div class="small" style="margin-top:8px">Top 60 shown. Search for any of '+tms.teams.length+' teams.</div>');
+function loadTeams(){get('/cbb/api/teams').then(function(d){tms=d;
+  // National ranks for offense (higher is better) and defense (lower is better), worked out here from the full list.
+  d.teams.slice().sort(function(a,b){return b.off-a.off}).forEach(function(t,i){t.off_rank=i+1});d.teams.slice().sort(function(a,b){return a.def-b.def}).forEach(function(t,i){t.def_rank=i+1});
+  var confs={};d.teams.forEach(function(t){if(t.conference)confs[t.conference]=1});
+  $('tm-conf').innerHTML='<option value="">All conferences</option>'+Object.keys(confs).sort().map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
+  $('tm-note').textContent='Season '+(d.season-1)+'-'+String(d.season).slice(2)+', ratings as of '+d.ratings_date+'. Ratings are points per 100 possessions, adjusted for opponents: a team at +20 would beat an average team by about 20 over 100 possessions. Pick a team for its schedule, players and news.';renderTeams()})}
+function renderTeams(){var q=$('tm-q').value.toLowerCase(),cf=$('tm-conf').value;
+  var list=tms.teams.filter(function(t){return(!cf||t.conference===cf)&&(!q||t.school.toLowerCase().indexOf(q)>=0)}),all=!q&&!cf,shown=list.slice(0,all?60:400);
+  var P=0,N=0;shown.forEach(function(t){if(t.net>P)P=t.net;if(-t.net>N)N=-t.net});var z=P+N?N/(P+N)*100:0;
+  var rows=shown.map(function(t){var w=P+N?Math.abs(t.net)/(P+N)*100:0;
+    return '<tr class="click" data-id="'+t.id+'"><td class="n">'+t.rank+'</td><td><b>'+esc(t.school)+'</b>'+(t.out_now?'<span class="pill bad" title="Players reported out or doubtful in the last 5 days.">'+t.out_now+' out</span>':'')+'</td><td class="hide-s">'+esc(t.conference||'')+'</td><td class="n">'+t.w+'-'+t.l+'</td>'+
+      '<td class="n b">'+num(t.net)+'<span class="nbar" aria-hidden="true"><i class="'+(t.net<0?'neg':'')+'" style="left:'+(t.net<0?z-w:z)+'%;width:'+w+'%"></i>'+(N?'<b style="left:'+z+'%"></b>':'')+'</span></td>'+
+      '<td class="n hide-s">'+num(t.off)+'<span class="rk">#'+t.off_rank+'</span></td><td class="n hide-s">'+num(t.def)+'<span class="rk">#'+t.def_rank+'</span></td></tr>'});
+  $('tm-table').innerHTML=table('<th class="n" title="National rank by net rating.">#</th><th>Team</th><th class="hide-s">Conference</th><th class="n">Record</th><th class="n">Net</th><th class="n hide-s">Offense</th><th class="n hide-s">Defense</th>',rows)+(all?'<div class="small" style="margin-top:8px">Top 60 shown. Pick a conference or search for any of '+tms.teams.length+' teams.</div>':'');
   [].forEach.call(document.querySelectorAll('#tm-table tr.click'),function(tr){tr.onclick=function(){openTeam(tr.dataset.id)}})}
-$('tm-q').oninput=renderTeams;
+$('tm-q').oninput=renderTeams;$('tm-conf').onchange=renderTeams;
+// Net rating through the season, one line. Hover a day for its value and rank.
+function trendChart(tr){if(!tr||tr.length<3)return '';var v=tr.map(function(x){return x.net}),lo=Math.min.apply(null,v),hi=Math.max.apply(null,v),span=hi-lo,step=span<=6?2:span<=15?5:10;lo=Math.floor((lo-0.5)/step)*step;hi=Math.ceil((hi+0.5)/step)*step;
+  var box=$('tm-detail'),W=Math.max(300,Math.min(980,(box?box.clientWidth:640)-38)),H=170,L=40,R=W-70,T=10,B=130,n=tr.length;
+  function X(i){return L+6+(R-L-12)*i/(n-1)}function Y(x){return B-(x-lo)/(hi-lo)*(B-T)}
+  var o='<svg class="mv" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Net rating by day this season">';
+  for(var g=lo;g<=hi+0.001;g+=step)o+='<line class="grid" x1="'+L+'" x2="'+R+'" y1="'+Y(g)+'" y2="'+Y(g)+'"/><text x="'+(L-8)+'" y="'+(Y(g)+4)+'" text-anchor="end">'+(g>0?'+':'')+g+'</text>';
+  var cw=(R-L)/n;tr.forEach(function(x,i){o+='<rect class="col" x="'+(X(i)-cw/2)+'" y="'+T+'" width="'+cw+'" height="'+(B-T)+'" title="'+esc(x.date)+': net rating '+num(x.net)+', #'+x.rank+'"/>'});
+  o+='<polyline points="'+tr.map(function(x,i){return X(i)+','+Y(x.net)}).join(' ')+'" style="stroke:var(--s1)"/><circle cx="'+X(n-1)+'" cy="'+Y(v[n-1])+'" r="4.5" style="fill:var(--s1)"/>';
+  o+='<text class="lbl" x="'+(X(n-1)+10)+'" y="'+(Y(v[n-1])+4)+'">'+num(v[n-1])+'</text><text x="'+X(0)+'" y="'+(B+20)+'">'+esc(tr[0].date.slice(5))+'</text><text x="'+X(n-1)+'" y="'+(B+20)+'" text-anchor="end">'+esc(tr[n-1].date.slice(5))+'</text>';
+  return o+'</svg>'}
 function openTeam(id){show('teams');get('/cbb/api/team?id='+id).then(function(t){if(t.error)return;var r=t.rating;
   var w=t.schedule.filter(function(x){return x.won===true}).length,l=t.schedule.filter(function(x){return x.won===false}).length;
-  var sch=t.schedule.map(function(x){return '<tr'+(x.final?'':' style="color:var(--muted)"')+'><td style="white-space:nowrap">'+dd(x.start)+'</td><td>'+(x.site==='A'?'at ':x.site==='N'?'vs ':'')+esc(x.opponent)+'</td><td class="n">'+(x.final?'<span class="'+(x.won?'pos':'neg')+'">'+(x.won?'W':'L')+'</span> '+x.us+'–'+x.them:tm(x.start))+'</td></tr>'});
+  var me=tms?tms.teams.filter(function(x){return x.id===t.id})[0]:null,nextId=null;t.schedule.forEach(function(x){if(nextId==null&&!x.final&&Date.parse(x.start)>Date.now()-3.5*3600e3)nextId=x.id});
+  var sch=t.schedule.map(function(x){return '<tr class="click'+(x.id===nextId?' next':'')+'" data-g="'+x.id+'"'+(x.final?'':' style="color:var(--muted)"')+'><td style="white-space:nowrap">'+dd(x.start)+'</td><td>'+(x.final?'<span class="wl '+(x.won?'w':'l')+'">'+(x.won?'W':'L')+'</span>':'<span class="wl n">·</span>')+(x.site==='A'?'at ':x.site==='N'?'vs ':'')+esc(x.opponent)+(x.id===nextId?'<span class="pill">next</span>':'')+'</td><td class="n">'+(x.final?x.us+'–'+x.them:tm(x.start))+'</td></tr>'});
   var pl=t.players.map(function(p){return '<tr><td>'+esc(p.name)+' <span class="small">'+esc(p.pos)+'</span></td><td class="n">'+p.games+'</td><td class="n">'+num(p.mpg)+'</td><td class="n">'+num(p.ppg)+'</td><td class="n hide-s">'+num(p.usage)+'</td><td class="n">'+num(p.porpag)+'</td></tr>'});
-  var tr=t.trend,first=tr[0],lastr=tr[tr.length-1];
-  $('tm-detail').innerHTML='<div class="card"><h2>'+esc(t.school)+' <span class="small">'+esc(t.conference||'')+' · '+w+'-'+l+'</span></h2>'+
-    '<div class="small">'+(r?'Net rating '+num(r.net_rating)+' (#'+r.rank_net+'), offense '+num(r.off_rating)+', defense '+num(r.def_rating)+', as of '+r.date+'.':'')+(first&&lastr&&first!==lastr?' Rank on '+first.date+': #'+first.rank+'.':'')+'</div></div>'+
-    '<div class="two"><div class="card"><h2>Schedule</h2><div class="scroll">'+table('<th>Date</th><th>Opponent</th><th class="n">Result</th>',sch)+'</div></div>'+
-    '<div><div class="card"><h2>Availability news, last 14 days</h2><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(t.news,false))+'</div></div>'+
+  var tr=t.trend,first=tr[0],lastr=tr[tr.length-1],moved=first&&lastr&&first!==lastr?first.rank-lastr.rank:0;
+  var news=nplayers(t.news.filter(function(f){return f.game_ref!=='previous'}).map(function(f){return{player:f.player,position:f.position,status:f.status,as_of:f.as_of,detail:f.detail,game_ref:f.game_ref,source:f.source_channel,url:f.source_url}}));
+  var stats=gtile('Record',w+'-'+l,esc(t.conference||''),'Wins and losses this season, and the team\'s conference.')+
+    (r?gtile('Net rating',num(r.net_rating),'#'+r.rank_net+' in the country'+(moved?' · '+(moved>0?'up ':'down ')+Math.abs(moved)+' since '+first.date.slice(5):''),'Points scored minus points allowed per 100 possessions, adjusted for opponents. Higher is better.',true)+
+    gtile('Offense',num(r.off_rating),(me?'#'+me.off_rank+' · ':'')+'per 100 possessions','Points scored per 100 possessions, adjusted for opponents. Higher is better.')+
+    gtile('Defense',num(r.def_rating),(me?'#'+me.def_rank+' · ':'')+'per 100 possessions','Points allowed per 100 possessions, adjusted for opponents. Lower is better.'):'');
+  $('tm-detail').innerHTML='<div class="card"><button class="back" id="tm-back">&larr; All teams</button><div class="tm-head"><h2>'+esc(t.school)+'</h2>'+(r?'<div class="small">Ratings as of '+esc(r.date)+'</div>':'')+'</div>'+
+    '<div class="stats five">'+stats+'</div>'+(tr.length>=3?'<div class="h3" style="margin-top:18px">Net rating this season</div>'+trendChart(tr):'')+'</div>'+
+    '<div class="two"><div class="card"><h2>Schedule</h2><p class="lede">Click a game for the forecast and both teams.</p><div class="scroll">'+table('<th>Date</th><th>Opponent</th><th class="n">Result</th>',sch)+'</div></div>'+
+    '<div><div class="card"><h2>Availability news, last 14 days</h2>'+(news.length?news.map(nplayer).join(''):'<div class="empty">Nothing reported.</div>')+'</div>'+
     '<div class="card"><h2>Players</h2><div class="scroll">'+table('<th>Player</th><th class="n">G</th><th class="n">Min</th><th class="n">Pts</th><th class="n hide-s">Usage</th><th class="n">PORPAG</th>',pl)+'</div></div></div></div>';
+  $('tm-back').onclick=function(){$('tm-detail').innerHTML='';$('tm-list-card').scrollIntoView({behavior:'smooth',block:'start'})};
+  [].forEach.call(document.querySelectorAll('#tm-detail tr[data-g]'),function(row){row.onclick=function(){show('board');loadGame(row.dataset.g)}});
   $('tm-detail').scrollIntoView({behavior:'smooth',block:'start'})})}
 
 /* ---------- News ---------- */
