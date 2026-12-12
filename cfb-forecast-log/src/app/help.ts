@@ -59,6 +59,7 @@ const FOOTBALL: Glossary = {
   report: 'Wednesday evening, right after the SEC’s first availability report.',
   friday: 'Friday evening, after most lineup news is out.',
   back: 'The side the model likes more than Kalshi does.',
+  'win chance': 'One line from 0% to 100% with a tick at 50%. Blue dot: the model. Orange bar: Kalshi. Green diamond: Vegas. The shaded stretch between the dot and the bar is the edge.',
   edge: 'Model’s win chance minus Kalshi’s, in percentage points. Bigger means a bigger disagreement, not a surer win.',
   spread: 'The model’s view as a point spread for that team, next to the Vegas spread. Negative means favored.',
   source: 'The show, site or group of sources that made the picks.',

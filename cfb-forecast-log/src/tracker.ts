@@ -308,15 +308,15 @@ export function renderTracker(s: TrackerState, results: ResultsView | null = nul
 ${pub ? '' : '<meta http-equiv="refresh" content="300">'}
 <title>${pub ? 'CFB Forecast Log' : 'Forecast Tracker'}</title>
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828}
-@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b}}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
-@media (max-width:600px){main{padding:16px 12px 40px}.card{padding:14px}.head{font-size:20px}}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+@media (max-width:600px){main{padding:16px 12px 40px}.card{padding:14px}.head{font-size:21px}.season{flex-wrap:wrap}.season .pips{order:3;flex-basis:100%}}
 h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
-.head{font-size:22px;font-weight:650;margin:0 0 4px}
+.head{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
 .upd{color:var(--muted);font-size:13px;margin-bottom:20px}.upd.stale{color:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:14px}
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr)}
 .step{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default}
@@ -328,12 +328,13 @@ h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
 .failed .dot{background:var(--bad);border-color:var(--bad);color:#fff}
 .sl{font-size:12px;color:var(--muted)}.done .sl,.active .sl{color:var(--ink)}.failed .sl{color:var(--bad)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.focus{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.focus{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+.season{display:flex;align-items:center;gap:12px;margin-top:10px}.season .pips{flex:1;margin:0;max-width:320px}
 .label{font-weight:600}.state{font-weight:500;font-size:12px;color:var(--muted);margin-left:4px}
 .active .state{color:var(--accent)}.failed .state{color:var(--bad)}.done .state{color:var(--ok)}
-.pips{display:flex;gap:4px;margin:8px 0 4px}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
+.pips{display:flex;gap:4px;margin:8px 0 4px}.pubseason .season{margin-top:0}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
 .small{font-size:13px;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td.bad{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500;white-space:nowrap}td.bad{color:var(--bad);font-weight:600}
 ${RESULTS_CSS}
 ${BOARD_CSS}
 ${SOURCES_CSS}
@@ -343,12 +344,7 @@ ${SOURCES_CSS}
 <div class="head">${pub ? 'My forecasts vs. Kalshi and Vegas' : esc(s.headline)}</div>
 <div class="upd"${pub ? '' : ` id="upd" data-at="${s.generatedAt}"`}>${pub ? 'Published' : 'Updated'} ${esc(shortTime(s.generatedAt))}</div>
 ${pub ? '<div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi. <a href="data/index.json">Data feed (JSON)</a></div>' : warnings}
-${pub ? '' : `<section class="card"><ol class="steps">${steps}</ol>${focusLine}</section>`}
-<section class="card">
-  <div class="label">Season progress</div>
-  <div class="pips">${pips}</div>
-  <div class="small">${s.weeksScored >= SEASON_TARGET_WEEKS ? `${s.weeksScored} weeks graded.` : `${s.weeksScored} of ${SEASON_TARGET_WEEKS} weeks graded. Results start to mean something around week 6 to 8.`}</div>
-</section>
+<section class="card${pub ? ' pubseason' : ''}">${pub ? '' : `<ol class="steps">${steps}</ol>${focusLine}`}<div class="season" title="Results start to mean something around week 6 to 8."><span class="label">Season</span><div class="pips">${pips}</div><span class="small">${s.weeksScored >= SEASON_TARGET_WEEKS ? `${s.weeksScored} weeks graded` : `${s.weeksScored} of ${SEASON_TARGET_WEEKS} weeks graded`}</span></div></section>
 ${board && board.rows.length ? renderBoard(board, shortTime) : ''}
 ${results ? renderResults(results) : ''}
 ${!pub && sources && sources.totals.items ? renderSources(sources, shortTime) : ''}

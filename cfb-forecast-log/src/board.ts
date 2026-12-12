@@ -195,6 +195,14 @@ function spreadCell(r: BoardRow): string {
   return `${fmtLine(main)}${who}<div class="sub" title="Vegas spread for this team; the gap is model minus Vegas in points">${vegas}</div>`;
 }
 
+/** The three win chances on one 0-100% line: where the model sits against Kalshi and Vegas. */
+function track(r: BoardRow, edgeMin: number): string {
+  const pc = (x: number) => `${Math.round(x * 1000) / 10}%`;
+  const lo = Math.min(r.model, r.kalshi);
+  const label = `Model ${p2(r.model)} · Kalshi ${p2(r.kalshi)}${r.vegas === null ? '' : ` · Vegas ${p2(r.vegas)}`}`;
+  return `<div class="track" role="img" aria-label="${label}" title="${label}"><i class="mid"></i><i class="gap${r.edge >= edgeMin ? ' pos' : ''}" style="left:${pc(lo)};width:${pc(Math.abs(r.edge))}"></i>${r.vegas === null ? '' : `<i class="mk v" style="left:${pc(r.vegas)}"></i>`}<i class="mk k" style="left:${pc(r.kalshi)}"></i><i class="mk m" style="left:${pc(r.model)}"></i></div>`;
+}
+
 export function renderBoard(b: BoardView, fmtTime: (iso: string) => string): string {
   const hasV2 = b.rows.some((r) => r.v2 !== null);
   const hasV4 = b.rows.some((r) => r.v4 !== null);
@@ -215,61 +223,92 @@ export function renderBoard(b: BoardView, fmtTime: (iso: string) => string): str
       const tag = r.tag === 'none' ? '' : `<span class="tag ${r.tag}" title="${esc(TAG[r.tag].title)}">${TAG[r.tag].label}</span>`;
       const gap = r.vegas === null ? '' : r.kalshi - r.vegas;
       return `<tr data-tag="${r.tag}" data-sec="${isSecGame(r) ? 1 : 0}">
-  <td><div class="team">${esc(r.team)} ${result}</div><div class="sub">vs ${esc(r.opponent)} · ${esc(fmtTime(r.kickoff_utc))}</div>${qb}</td>
+  <td class="g"><div class="team">${esc(r.team)}${tag}${result}</div><div class="sub">vs ${esc(r.opponent)} · ${esc(fmtTime(r.kickoff_utc))}</div>${qb}</td>
+  <td class="trk">${track(r, b.edge_min)}</td>
   <td class="num edge ${r.edge >= b.edge_min ? 'pos' : ''}" data-l="Edge">${r.edge >= 0 ? '+' : '−'}${Math.round(Math.abs(r.edge) * 100)}</td>
-  <td class="num" data-l="${modelLabel.replace('Model ', '')}">${p2(r.model)}${v1note}</td>
+  <td class="num mdl" data-l="${modelLabel.replace('Model ', '')}">${p2(r.model)}${v1note}</td>
   <td class="num" data-l="Kalshi">${p2(r.kalshi)}<div class="sub">${r.bid ?? '—'}¢ / ${r.ask ?? '—'}¢</div></td>
   <td class="num" data-l="Vegas">${p2(r.vegas)}${gap === '' ? '' : `<div class="sub">${Math.round(Math.abs(gap) * 100) === 0 ? 'same as Kalshi' : `Kalshi ${Math.round(Math.abs(gap) * 100)} ${gap > 0 ? 'higher' : 'lower'}`}</div>`}</td>
   <td class="num" data-l="Spread">${spreadCell(r)}</td>
-  <td>${tag}</td>
 </tr>`;
     })
     .join('');
+  const chip = (f: string, label: string, n: number, on = false) => `<button type="button" class="chip${on ? ' on' : ''}" data-f="${f}">${label} <span class="ct">${n}</span></button>`;
   return `
 <h2 class="sec">This week's board <span class="small">${esc(source)}</span></h2>
 <section class="card board">
-  <div class="small">For each game, the side the model likes more than Kalshi does.</div>
-  <details class="how"><summary>How to read the board</summary><div class="small"><b>Edge</b> = model at least ${Math.round(b.edge_min * 100)} points above Kalshi, within ${Math.round(b.news_gap_min * 100)} of Vegas, bid/ask gap ${WIDE_SPREAD_CENTS}¢ or less. ${hasV53 ? ' Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, including a starting quarterback benched by his coach, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV51 ? ' Model is v5.1: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV5 ? ' Model is v5: the Vegas line blended with the v1 ratings and the injury report, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV41 ? ' Model is v4.1: the v1 ratings adjusted for injuries and coaching changes, using the official availability report where one exists and only news two outlets agree on. Where that changed the number, v1 shows underneath.' : hasV4 ? ' Model is v4: the v1 ratings adjusted for each team\'s injuries and coaching changes. Where that changed the number, v1 shows underneath.' : hasV2 ? ' Model is v2: v1 plus the QB adjustment. Where a QB injury changed the number, v1 shows underneath.' : ''} <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team, next to the Vegas spread (\"2 more\" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div></details>
-  <div class="chips" role="group" aria-label="Filter games">
-    <button type="button" class="chip on" data-f="edge">Edge (${counts.edge})</button>
-    <button type="button" class="chip" data-f="flagged">Edge + flagged (${counts.edge + counts.wide + counts.news})</button>
-    <button type="button" class="chip" data-f="sec">SEC (${secCount})</button>
-    <button type="button" class="chip" data-f="all">All games (${b.rows.length})</button>
+  <p class="blede">For each game, the side the model likes more than Kalshi does. Biggest disagreement first.</p>
+  <div class="bhead">
+    <div class="chips" role="group" aria-label="Filter games">
+      ${chip('edge', 'Edge', counts.edge, true)}
+      ${chip('flagged', 'Edge + flagged', counts.edge + counts.wide + counts.news)}
+      ${chip('sec', 'SEC', secCount)}
+      ${chip('all', 'All games', b.rows.length)}
+    </div>
+    <div class="key" aria-hidden="true"><span><i class="mk m"></i>Model</span><span><i class="mk k"></i>Kalshi</span><span><i class="mk v"></i>Vegas</span></div>
   </div>
   <div class="scroll"><table class="bt">
-    <thead><tr><th>Back</th><th class="num">Edge</th><th class="num">${modelLabel}</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="The model's win probability as a point spread for the backed team (sd 13.5), under it the Vegas spread">Spread</th><th></th></tr></thead>
+    <thead><tr><th>Back</th><th class="trk">Win chance</th><th class="num">Edge</th><th class="num">${modelLabel}</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="The model's win probability as a point spread for the backed team (sd 13.5), under it the Vegas spread">Spread</th></tr></thead>
     <tbody>${body}</tbody>
   </table></div>
-  <p class="small empty" hidden>No games pass the filter.</p>
+  <p class="small empty" hidden>No games pass this filter. <button type="button" class="showall">Show all games</button></p>
+  <details class="how"><summary>How to read the board</summary><div class="small">Each line runs from 0% on the left to 100% on the right, with a tick at 50%. The shaded stretch between the model and Kalshi is the edge. <b>Edge</b> = model at least ${Math.round(b.edge_min * 100)} points above Kalshi, within ${Math.round(b.news_gap_min * 100)} of Vegas, bid/ask gap ${WIDE_SPREAD_CENTS}¢ or less. ${hasV53 ? ' Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, including a starting quarterback benched by his coach, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV51 ? ' Model is v5.1: the Vegas line blended with the v1 ratings and only the injury news since each team\'s last game, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV5 ? ' Model is v5: the Vegas line blended with the v1 ratings and the injury report, with weights fit on this project\'s own results. Where that differs from v1, v1 shows underneath.' : hasV41 ? ' Model is v4.1: the v1 ratings adjusted for injuries and coaching changes, using the official availability report where one exists and only news two outlets agree on. Where that changed the number, v1 shows underneath.' : hasV4 ? ' Model is v4: the v1 ratings adjusted for each team\'s injuries and coaching changes. Where that changed the number, v1 shows underneath.' : hasV2 ? ' Model is v2: v1 plus the QB adjustment. Where a QB injury changed the number, v1 shows underneath.' : ''} <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team, next to the Vegas spread (\"2 more\" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div></details>
 </section>`;
 }
 
 export const BOARD_CSS = `
-.board .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
-.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.blede{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.bhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.board .chips{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--soft);border-radius:10px;padding:3px}
+.chip{font:inherit;font-size:13px;border:0;background:none;color:var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.chip:hover{color:var(--ink)}
+.chip.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+.chip .ct{display:inline-block;min-width:18px;text-align:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;border-radius:999px;padding:0 5px;margin-left:2px;background:var(--line);color:var(--muted)}
+.chip.on .ct{background:var(--accent);color:#fff}
+.key{display:flex;gap:14px;font-size:12px;color:var(--muted)}.key span{display:inline-flex;align-items:center;gap:6px}
+.key .mk{position:static;transform:none;flex:none}.key .mk.v{transform:rotate(45deg)}
 .board .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table.bt{min-width:520px}table.bt td{vertical-align:top}
+table.bt{min-width:700px}table.bt td{vertical-align:middle;padding:11px 8px}table.bt th{padding:8px;font-size:12px}
+.bt td.g{padding-left:4px}.bt th:first-child{padding-left:4px}
+.bt tbody tr:hover>td{background:var(--soft)}.bt tbody tr:last-child>td{border-bottom:0}
 .bt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bt .team{font-weight:600}.bt .sub{font-size:12px;color:var(--muted);font-weight:400}.bt .sub.qb{color:var(--warn-ink)}
-.bt .edge.pos{color:var(--ok);font-weight:650}
+.bt .team{font-weight:650;font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.bt .sub{font-size:12px;color:var(--muted);font-weight:400}.bt .sub.qb{color:var(--warn-ink)}
+.bt td.edge{font-size:17px;font-weight:650;color:var(--muted)}.bt td.edge.pos{color:var(--ok)}
+.bt td.mdl{font-weight:650}
+.bt .trk{width:32%;min-width:190px}.bt td.g{min-width:230px}
+.track{position:relative;height:26px}
+.track::before{content:"";position:absolute;left:0;right:0;top:12px;height:2px;border-radius:2px;background:var(--line)}
+.track .mid{position:absolute;left:50%;top:7px;width:1px;height:12px;background:var(--muted);opacity:.5}
+.track .gap{position:absolute;top:10px;height:6px;min-width:2px;border-radius:3px;background:var(--muted);opacity:.3}
+.track .gap.pos{background:var(--ok);opacity:.5}
+.mk{position:absolute;top:13px;transform:translate(-50%,-50%);display:inline-block}
+.mk.m{width:12px;height:12px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
+.mk.k{width:4px;height:16px;border-radius:2px;background:var(--s2)}
+.mk.v{width:9px;height:9px;border:2px solid var(--s3);background:var(--card);transform:translate(-50%,-50%) rotate(45deg)}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .tag.edge{background:var(--ok);color:#fff}.tag.wide{background:var(--line);color:var(--ink)}.tag.news{background:var(--warn-bg);color:var(--warn-ink)}
+.res{font-size:11px;font-weight:600}.res.won{color:var(--ok)}.res.lost{color:var(--bad)}
+.board .empty{margin:14px 0 4px}.showall{font:inherit;font-size:13px;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline}
+details.how{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 @media (max-width:600px){table.bt{min-width:0}.bt thead{display:none}
-.bt tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bt tr[hidden]{display:none}
-.bt td,.bt td.num{border:0;padding:0;text-align:left}.bt td:first-child{grid-column:1/-1}.bt td:last-child{grid-column:1/-1}.bt td:empty{display:none}
-.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}.bt .num{white-space:normal}}
-details.how{margin-top:4px}
-.res{font-size:11px;font-weight:600;margin-left:4px}.res.won{color:var(--ok)}.res.lost{color:var(--bad)}
+.bt tr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 10px;padding:14px 0;border-bottom:1px solid var(--line)}.bt tr[hidden]{display:none}
+.bt tbody tr:last-child{border-bottom:0}.bt tbody tr:hover>td{background:none}
+table.bt td,table.bt td.num{border:0;padding:0;text-align:left}.bt td.g,.bt td.trk,.bt td[data-l="Spread"]{grid-column:1/-1}.bt .trk{width:auto}
+.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}.bt .num{white-space:normal}
+.bt td.edge{font-size:15px}.bhead{flex-direction:column;align-items:flex-start}}
 `;
 
 export const BOARD_JS = `
 (function(){var card=document.querySelector('.board');if(!card)return;
 var rows=card.querySelectorAll('tbody tr'),empty=card.querySelector('.empty'),key='board-filter';
-function apply(f){var shown=0;rows.forEach(function(r){var t=r.dataset.tag;
+function apply(f,keep){var shown=0;rows.forEach(function(r){var t=r.dataset.tag;
 var ok=f==='all'||(f==='edge'&&t==='edge')||(f==='flagged'&&t!=='none')||(f==='sec'&&r.dataset.sec==='1');r.hidden=!ok;if(ok)shown++;});
 empty.hidden=shown>0;card.querySelectorAll('.chip').forEach(function(c){c.classList.toggle('on',c.dataset.f===f)});
-try{localStorage.setItem(key,f)}catch(e){}}
-card.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){apply(c.dataset.f)})});
-var saved='edge';try{saved=localStorage.getItem(key)||'edge'}catch(e){}apply(saved);})();
+if(keep){try{localStorage.setItem(key,f)}catch(e){}}return shown}
+card.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){apply(c.dataset.f,true)})});
+card.querySelector('.showall').addEventListener('click',function(){apply('all',true)});
+var saved='edge';try{saved=localStorage.getItem(key)||'edge'}catch(e){}
+// A week with nothing behind the remembered filter opens on every game instead of an empty table.
+if(!apply(saved,false)&&rows.length)apply('all',false);})();
 `;
