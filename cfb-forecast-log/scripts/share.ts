@@ -38,6 +38,8 @@ window.fetch=function(u,o){var s=String(u);
   return real(u,o)};
 document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('.bar');if(!b)return;
   var h=document.querySelector('nav button[data-tab=health]');if(h)h.remove();
+  var a=document.createElement('a');a.href='/data';a.textContent='Data for AI';a.style.cssText='font-size:13px;margin-left:8px';
+  var sp=document.querySelector('.sport');if(sp)sp.parentNode.insertBefore(a,sp.nextSibling);
   var n=document.createElement('div');n.style.cssText='flex-basis:100%;font-size:12px;color:var(--muted)';
   n.textContent='Copy from '+new Date(${JSON.stringify(built)}).toLocaleString('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'2-digit'})+' Central. Refreshed every hour.';b.appendChild(n)})})();
 </script>`;
@@ -45,6 +47,41 @@ document.addEventListener('DOMContentLoaded',function(){var b=document.querySele
 async function get(url: string): Promise<{ status: number; text: string }> {
   const r = await fetch(APP + url);
   return { status: r.status, text: await r.text() };
+}
+
+async function getJson(url: string): Promise<any> {
+  const r = await get(url);
+  return r.status === 200 ? JSON.parse(r.text) : null;
+}
+
+const ABOUT =
+  'Forecast Desk snapshot: college football and college basketball win-probability forecasts logged next to Kalshi, Polymarket and Vegas, plus injury/availability news pulled from articles and show transcripts. ' +
+  'Probabilities are 0 to 1. Football: each game lists snapshots (kind, time, model_version, home_prob = chance the home team wins, kalshi, poly = Polymarket, vegas, vegas_spread home-perspective so negative = home favored); main model is v5.3-fused, v3-anchor is the market baseline, v1-blend is ratings only. ' +
+  'Basketball boards: model = v2-anchor (starts from the Vegas line), ratings = v1-blend (ratings only), kalshi/poly/vegas = home win probability, spread = home line. Neutral site: "home" is the team listed second. ' +
+  'results = Brier scores (lower is better) for each model and market on graded games. News facts are machine-extracted from articles and transcripts and can be wrong. This is a personal research log, not betting advice.';
+
+const kb = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1000)} KB`);
+const FEED_NOTE: Record<string, string> = {
+  index: 'what each football file is, the models and when each started',
+  games: 'football schedule and scores',
+  forecasts: 'every scheduled football forecast row this season, with Kalshi, Polymarket, Vegas and the outcome',
+  spreads: 'football spread model rows',
+  results: 'football Brier and log loss by model, snapshot kind and week',
+  facts: 'football availability facts, last 60 days',
+};
+function dataPage(built: string, bundleBytes: number, feed: Array<[string, number]>): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Forecast Desk: data for AI</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;background:#0f1720;color:#e6edf3}a{color:#7cc4ff}h1{font-size:22px}h2{font-size:17px;margin-top:28px}
+.btn{display:inline-block;background:#2f81f7;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600}li{margin:6px 0}code,pre{background:#1b2633;border-radius:6px}code{padding:1px 5px}pre{padding:12px;white-space:pre-wrap}.m{color:#9fb0c0;font-size:14px}</style></head><body>
+<p><a href="/">&larr; Forecast Desk</a></p><h1>Data for AI</h1>
+<p>One file with the current picture for both sports. Download it and attach it to Claude, ChatGPT or another assistant, then ask your question.</p>
+<p><a class="btn" href="/data.json" download="forecast-desk.json">Download forecast-desk.json</a> <span class="m">${kb(bundleBytes)}, made ${built.slice(0, 16).replace('T', ' ')} UTC, refreshed hourly</span></p>
+<p class="m">In it: this week's football games with every model, Kalshi, Polymarket and Vegas at each snapshot; football availability news from the last 4 days; football results; basketball boards for today and tomorrow; basketball news from the last 3 days; basketball results and team ratings. The file starts with a note explaining the fields.</p>
+<h2>A prompt to start with</h2>
+<pre>This file is a snapshot from a forecasting log (read its "about" note first). For today's games, list where the model and Kalshi differ by 4 points or more, and for each say whether any injury news in the file could explain the gap.</pre>
+<h2>Full football history</h2><p class="m">Larger files, table-shaped (<code>columns</code> + <code>rows</code>). Better for code than for pasting into a chat.</p>
+<ul>${feed.map(([f, n]) => `<li><a href="/feed/${f}.json" download>${f}.json</a> <span class="m">${kb(n)}: ${FEED_NOTE[f] ?? ''}</span></li>`).join('')}</ul>
+<p class="m">Private: these files sit behind the same login as the site. Please don't post them publicly.</p></body></html>`;
 }
 
 async function build(): Promise<{ files: number; bytes: number }> {
@@ -97,6 +134,39 @@ async function build(): Promise<{ files: number; bytes: number }> {
     await save('/cbb/api/results');
     await save('/cbb/api/health');
   }
+  // "Data for AI": one compact file for pasting into an assistant, plus the full feed files (never public: facts.json).
+  const day = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const fbGames = [];
+  for (const g of fb?.games ?? []) fbGames.push((await getJson(`/api/game?id=${g.game_id ?? g.id}`)) ?? g);
+  const bundle = {
+    about: ABOUT,
+    built_utc: built,
+    football: {
+      week: fb?.week ?? null,
+      games: fbGames,
+      availability_news_last_4_days: await getJson('/api/news?days=4&sec=0'),
+      results: await getJson('/api/feed/results.json'),
+    },
+    basketball:
+      today && !today.error
+        ? {
+            boards: [today, await getJson(`/cbb/api/board?date=${day(today.date, 1)}`)].filter(Boolean),
+            news_last_3_days: await getJson('/cbb/api/news?days=3'),
+            results: await getJson('/cbb/api/results'),
+            teams: await getJson('/cbb/api/teams'),
+          }
+        : null,
+  };
+  write('data.json', JSON.stringify(bundle));
+  const feedFiles: Array<[string, number]> = [];
+  for (const f of ['index', 'games', 'forecasts', 'spreads', 'results', 'facts']) {
+    const r = await get(`/api/feed/${f}.json`);
+    if (r.status !== 200) continue;
+    fs.mkdirSync(path.join(tmp, 'feed'), { recursive: true });
+    write(`feed/${f}.json`, r.text);
+    feedFiles.push([f, Buffer.byteLength(r.text)]);
+  }
+  write('data.html', dataPage(built, Buffer.byteLength(JSON.stringify(bundle)), feedFiles));
   write('robots.txt', 'User-agent: *\nDisallow: /\n');
   write('_headers', '/*\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
   fs.rmSync(OUT, { recursive: true, force: true });

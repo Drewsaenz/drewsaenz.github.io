@@ -554,6 +554,11 @@ logging in and the upload is refused unless Cloudflare answers with its login re
 only, so the login can be switched on before any data exists there. Setup steps: README "Private shared site". Token and
 account ID live in `.env` (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SHARE_PROJECT`, and `SHARE_SITE` when Cloudflare
 added a suffix to the address); Drew enters them, never Claude.
+**Data for AI** (2026-12-12, Drew: "Yes, build it"): the copy also carries `/data` (a download page linked from the header),
+`data.json` (about 300 KB: an `about` note, this week's football games with every snapshot, 4 days of football news, football
+results, basketball boards for today and tomorrow, 3 days of basketball news, results, team ratings) and `feed/*.json` (the
+private feed files, `facts.json` included). All behind the same login. Allowed emails are set in Cloudflare (Zero Trust >
+Access controls > Policies > "Cloudflare Pages Preview URLs"), which covers the main address and previews through one application.
 `node scripts/share-preview.js` serves the copy at http://localhost:3312 the way Pages does.
 
 ### `publish`: shareable page (cron, or on demand)
