@@ -16,7 +16,7 @@ CBB=/Users/drews/Desktop/Home/drewsaenz.github.io/cbb-forecast-log
 57 * * * *     cd $CBB && npm run -s news:extract        >> data/jobs.log 2>&1
 # RotoWire's CBB feed holds only its newest 5 items, so it is polled every 15 minutes on its own.
 2,17,32,47 * * * *  cd /Users/drews/Desktop/Home/TranscriptGPT && node rss.js --only rotowire >> data/cron.log 2>&1
-# Official availability reports (SEC men's basketball, NCAA D-I men's): TranscriptGPT fetches at :20/:50 (two GETs/POSTs,
+# Official availability reports (SEC, Big 12, Atlantic 10 men's basketball; NCAA D-I men's): TranscriptGPT fetches at :20/:50 (one request per source,
 # saved only when changed), this project stores them at :25/:55, before the :35/:05 pregame snapshot.
-20,50 8-23 * * *  cd /Users/drews/Desktop/Home/TranscriptGPT && node availability.js --only SEC-MBB,NCAA-MBB >> data/cron.log 2>&1
+20,50 8-23 * * *  cd /Users/drews/Desktop/Home/TranscriptGPT && node availability.js --only SEC-MBB,NCAA-MBB,B12-MBB,A10-MBB >> data/cron.log 2>&1
 25,55 8-23 * * *  cd $CBB && npm run -s news:availability >> data/jobs.log 2>&1

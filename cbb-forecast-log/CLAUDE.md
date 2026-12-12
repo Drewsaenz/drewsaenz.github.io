@@ -97,8 +97,8 @@ All have `raw` JSON except the narrow ones. Home perspective throughout (negativ
 - Feeds (rss.json, per-feed `include`/`exclude`/`minChars`): Yahoo CBB, NBC Sports CBB, RotoWire CBB (newest 5 items
   only, polled every 15 min via `node rss.js --only rotowire`). Channels (channels.json): The Field Of 68, CBS Sports
   College Basketball, Locked On College Basketball, Hoops HQ Sports, EvanMiya. Rejected in research: ESPN (WAF), CBS
-  RSS, Action Network, On3, SI and Fox feeds. Official reports: see "Official availability reports" below; Big 12,
-  ACC, Big East, A-10, MVC and Big Ten use the same vendor but are not fetched.
+  RSS, Action Network, On3, SI and Fox feeds. Official reports: see "Official availability reports" below; ACC,
+  Big East, MVC and Big Ten use the same vendor but are not fetched.
 - `npm run news:extract` (Haiku, `NEWS_MODEL`; `-- --dry-run` sizes it with no calls) -> `news_facts`: team and player
   resolved to CBBD (player via this season's `player_season_stats`; a fact with no team takes the team of the one
   D-I player with that name). Positions G/F/C/coach. `npm run news:facts [-- --team X]` lists them.
@@ -158,10 +158,14 @@ trading code in `~/Projects/kalshi` is not used. The file imports nothing, and c
 
 ## Official availability reports (2026-12-12, Drew: "add the NCAA and SEC availability report fetchers")
 
-- Fetch: TranscriptGPT's `availability.js --only SEC-MBB,NCAA-MBB` (sources in its `availability.json`, `default: false` so
+- Fetch: TranscriptGPT's `availability.js --only SEC-MBB,NCAA-MBB,B12-MBB,A10-MBB` (sources in its `availability.json`, `default: false` so
   the football cron's plain run is unchanged). Both come from the vendor HD Intelligence, public and without login:
   - SEC-MBB: `POST app.hdintelligence.com/api/get-publish-public` with sport "Men's Basketball" (football's request with
     another sport). SEC conference games, so expect reports from early January.
+  - B12-MBB and A10-MBB (added 2026-12-12, Drew: "add the Big 12 and A-10 report fetchers too"): the same request with
+    organization `B12` / `A10`. The vendor answers "Invalid parameters" for names it does not know, so these are valid.
+    Conference games; the A-10 posts about 2h45m before tip. Long school names the reports may use (Brigham Young,
+    Central Florida, Virginia Commonwealth, St. Joseph's) are aliased in `config/team-aliases.json` `kalshi`.
   - NCAA-MBB: `GET par.hdintelligence-app.com/api/ncaa-publish-mbb`, the feed behind ncaa.com's D-I men's page. Games carry
     a `Region`, so it looks built for the NCAA tournament; expect `{}` until March.
   - Both returned `{}` (nothing posted) on 2026-12-12. A file is written to `data/availability/<source>/` only when the
