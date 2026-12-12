@@ -2,10 +2,13 @@
  * Read-only views of data/cbb.db for the Basketball screen of Forecast Desk.
  *
  * Forecast Desk (cfb-forecast-log/src/app/server.ts) serves this at /cbb: it opens cbb.db read-only with its own
- * SQLite driver and passes the handle in, so this file imports nothing but node built-ins. No writes, no actions.
+ * SQLite driver (better-sqlite3, read-only) and passes the handle in. No writes, no actions. The availability lists
+ * reuse src/model/avail.ts, the same code the snapshot runs.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import type { Db } from '../db';
+import { loadAvail, teamAvail } from '../model/avail';
 
 export interface ReadDb {
   prepare(sql: string): { all(...args: unknown[]): unknown[]; get(...args: unknown[]): unknown };
@@ -15,6 +18,8 @@ type Row = Record<string, any>;
 const TZ = 'America/Chicago';
 const MAIN = 'v2-anchor';
 const RAW = 'v1-blend';
+const AVAIL = 'v3-avail';
+const AVAIL_ANCHOR = 'v4-anchor-avail';
 
 export const cbbPage = (): string => fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
 
@@ -43,16 +48,18 @@ export function board(db: ReadDb, date?: string, now = new Date()): Row {
     const latest = (model: string) => rows.filter((r) => r.kind === kind && r.model === model).pop() ?? null;
     const m = latest(MAIN);
     const r = latest(RAW);
+    const a3 = latest(AVAIL);
+    const a4 = latest(AVAIL_ANCHOR);
     const flag = (id: number) => Object.fromEntries((flags.all(id, since, `${addDays(day, 1)}T12:00:00Z`) as Row[]).map((x) => [x.status, x.n]));
     return {
       id: g.game_id, start: g.start_utc, status: g.status, neutral: !!g.neutral_site, home: g.home_team, away: g.away_team,
       home_points: g.home_points, away_points: g.away_points, kind, at: m?.at ?? r?.at ?? null, voided: !!(m?.voided ?? r?.voided),
-      model: m?.p ?? null, ratings: r?.p ?? null, kalshi: (m ?? r)?.k ?? null, poly: (m ?? r)?.pm ?? null, vegas: (m ?? r)?.v ?? null, spread: (m ?? r)?.spread ?? null,
+      model: m?.p ?? null, ratings: r?.p ?? null, news_model: a4?.p ?? null, news_ratings: a3?.p ?? null, kalshi: (m ?? r)?.k ?? null, poly: (m ?? r)?.pm ?? null, vegas: (m ?? r)?.v ?? null, spread: (m ?? r)?.spread ?? null,
       home_news: flag(g.home_team_id), away_news: flag(g.away_team_id),
     };
   });
   const dates = (db.prepare(`SELECT DISTINCT substr(g.start_utc, 1, 10) d FROM games g WHERE g.game_id IN (SELECT game_id FROM forecasts) ORDER BY d`).all() as Row[]).map((x) => x.d);
-  return { date: day, today: centralDate(now.toISOString()), first: dates[0] ?? null, last: dates[dates.length - 1] ?? null, main_model: MAIN, ratings_model: RAW, games: out };
+  return { date: day, today: centralDate(now.toISOString()), first: dates[0] ?? null, last: dates[dates.length - 1] ?? null, main_model: MAIN, ratings_model: RAW, news_model: AVAIL_ANCHOR, news_ratings_model: AVAIL, games: out };
 }
 
 function players(db: ReadDb, season: number, teamId: number): Row[] {
@@ -99,9 +106,18 @@ export function game(db: ReadDb, id: number): Row | null {
     .all(id, g.home_team) as Row[];
   const lines = db.prepare(`SELECT provider, spread, over_under, home_moneyline, away_moneyline, spread_open FROM lines WHERE game_id = ? ORDER BY provider`).all(id) as Row[];
   const since = new Date(Date.parse(g.start_utc) - 10 * 86_400_000).toISOString();
+  // What v3/v4 counted: as of the game's last scheduled snapshot, or now if none was logged yet (and the game has not tipped).
+  const lastSnap = (db.prepare(`SELECT MAX(snapshot_utc) at FROM forecasts WHERE game_id = ? AND snapshot_kind <> 'manual'`).get(id) as Row).at as string | null;
+  const availAt = lastSnap ?? (Date.parse(g.start_utc) > Date.now() ? new Date().toISOString() : null);
+  const cfg = availAt ? loadAvail() : null;
+  const availFor = (teamId: number) => {
+    if (!cfg || !availAt) return null;
+    const a = teamAvail(db as unknown as Db, cfg, g.season, teamId, availAt);
+    return { at: availAt, logged: !!lastSnap, regulars: a.regulars, lost_points: Math.min(cfg.team_cap, cfg.beta_v3 * a.lost), items: a.items };
+  };
   const side = (teamId: number, team: string, elo: number | null) => ({
     team, team_id: teamId, elo, rating: rating(db, g.season, teamId), players: players(db, g.season, teamId).slice(0, 9),
-    news: facts(db, teamId, since), last: schedule(db, g.season, teamId).filter((x) => x.final && x.start < g.start_utc).slice(-5),
+    news: facts(db, teamId, since), avail: availFor(teamId), last: schedule(db, g.season, teamId).filter((x) => x.final && x.start < g.start_utc).slice(-5),
   });
   return {
     id: g.game_id, start: g.start_utc, status: g.status, neutral: !!g.neutral_site, tournament: g.tournament, home_points: g.home_points, away_points: g.away_points,

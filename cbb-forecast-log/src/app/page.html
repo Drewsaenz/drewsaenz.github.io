@@ -62,7 +62,7 @@ a{color:var(--accent)}
 
 <section id="tab-news" hidden>
   <div class="card"><h2>Injury and availability news</h2>
-    <div class="small">Facts pulled from articles (Yahoo, NBC Sports, RotoWire) and show transcripts (The Field Of 68, CBS Sports, Locked On, Hoops HQ, EvanMiya). No model reads these yet.</div>
+    <div class="small">Facts pulled from articles (Yahoo, NBC Sports, RotoWire) and show transcripts (The Field Of 68, CBS Sports, Locked On, Hoops HQ, EvanMiya). The news models (v3-avail, v4-anchor-avail) count a player only when he is a regular and two outlets, or RotoWire, agree on his status; each game's page lists who they counted.</div>
     <div class="row" style="margin-top:10px"><select id="nw-days"><option value="1">Last day</option><option value="3" selected>Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select>
       <label><input type="checkbox" id="nw-recap" checked> Hide recaps of games already played</label><input type="text" id="nw-q" placeholder="Filter team or player" style="flex:1;min-width:140px"></div>
     <div id="nw-list"></div></div>
@@ -84,7 +84,7 @@ a{color:var(--accent)}
     <p><b>Games, scores, box scores, betting lines, ratings, player stats:</b> the CollegeBasketballData.com API, pulled every morning.</p>
     <p><b>Market prices:</b> Kalshi's and Polymarket's public college basketball game markets, read at each snapshot. Nothing here places orders.</p>
     <p><b>News:</b> RSS articles and YouTube show transcripts, checked hourly; a language model pulls out who is out, doubtful or back.</p>
-    <p><b>The model:</b> <i>v1-blend</i> averages two rating-based estimates (Elo, and this season's efficiency ratings). <i>v2-anchor</i> starts from the Vegas line and lets v1 move it slightly. Both are logged in the morning and again before tip, then graded against the result.</p></div></div>
+    <p><b>The model:</b> <i>v1-blend</i> averages two rating-based estimates (Elo, and this season's efficiency ratings). <i>v2-anchor</i> starts from the Vegas line and lets v1 move it slightly. <i>v3-avail</i> is v1 minus what each team loses to players the news says will sit: 1.1 points for a 40-minute player, scaled by his minutes and by how sure the report is (out, doubtful, questionable). <i>v4-anchor-avail</i> is v2 plus 0.74 points per 40-minute player, only for news about someone who played the team's last game, since the line has usually priced longer absences. Both numbers come from six seasons of box scores. All four are logged in the morning and again before tip, then graded against the result.</p></div></div>
 </section>
 </main>
 <script>
@@ -115,11 +115,12 @@ tabs.forEach(function(b){b.onclick=function(){show(b.dataset.tab)}});
 /* ---------- Board ---------- */
 var bd=null;
 function loadBoard(date){get('/cbb/api/board'+(date?'?date='+date:'')).then(function(d){bd=d;$('bd-date').value=d.date;renderBoard()})}
+function newsPct(x,base){if(x==null)return '—';var d=base==null?0:x-base;return '<span class="'+(Math.abs(d)<0.01?'':d>0?'pos':'neg')+'">'+pct(x)+'</span>'}
 function newsPills(n){var s='';if(n.out)s+='<span class="pill bad">'+n.out+' out</span>';if(n.doubtful)s+='<span class="pill warn">'+n.doubtful+' doubtful</span>';if(n.questionable)s+='<span class="pill warn">'+n.questionable+' ?</span>';return s}
 function renderBoard(){var d=bd,q=$('bd-q').value.toLowerCase(),oe=$('bd-edge').checked,on=$('bd-news').checked;
   $('bd-title').textContent='Games, '+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
   var kinds={};d.games.forEach(function(g){if(g.kind)kinds[g.kind]=(kinds[g.kind]||0)+1});
-  $('bd-note').innerHTML=d.games.length?d.games.length+' games with a Kalshi market. Percentages are the home team\'s chance to win (neutral site: the team listed second). Model = '+esc(d.main_model)+', which starts from the Vegas line; Ratings = '+esc(d.ratings_model)+', ratings only.'+(kinds.manual?' <span class="pill warn">'+kinds.manual+' preview rows, not scored</span>':''):'No forecasts logged for this date.'+(d.first?' Logging started '+d.first+'.':'');
+  $('bd-note').innerHTML=d.games.length?d.games.length+' games with a Kalshi market. Percentages are the home team\'s chance to win (neutral site: the team listed second). Model = '+esc(d.main_model)+', which starts from the Vegas line; +News = '+esc(d.news_model)+', the same plus injury news; Ratings = '+esc(d.ratings_model)+', ratings only; Ratings+News = '+esc(d.news_ratings_model)+'. A green or red +News means the news moved it 1+ point of probability.'+(kinds.manual?' <span class="pill warn">'+kinds.manual+' preview rows, not scored</span>':''):'No forecasts logged for this date.'+(d.first?' Logging started '+d.first+'.':'');
   var rows=d.games.filter(function(g){var e=g.model!=null&&g.kalshi!=null?g.model-g.kalshi:null;
     if(q&&(g.home+' '+g.away).toLowerCase().indexOf(q)<0)return false;
     if(oe&&!(e!=null&&Math.abs(e)>=0.05))return false;
@@ -128,9 +129,9 @@ function renderBoard(){var d=bd,q=$('bd-q').value.toLowerCase(),oe=$('bd-edge').
     var res=fin?'<span class="b">'+g.away_points+'–'+g.home_points+'</span>':g.status==='in_progress'?'<span class="pill ok">live</span>':tm(g.start);
     var hw=fin&&g.home_points>g.away_points,aw=fin&&g.away_points>g.home_points;
     return '<tr class="click" data-id="'+g.id+'"><td class="hide-s" style="white-space:nowrap">'+res+'</td><td><div class="small show-s">'+res+'</div><span class="'+(aw?'b':'')+'">'+esc(g.away)+'</span>'+newsPills(g.away_news)+(g.neutral?' vs ':' @ ')+'<span class="'+(hw?'b':'')+'">'+esc(g.home)+'</span>'+newsPills(g.home_news)+(g.kind==='manual'?'<span class="pill warn">preview</span>':'')+(g.voided?'<span class="pill">void</span>':'')+'</td>'+
-      '<td class="n b">'+pct(g.model)+'</td><td class="n hide-s">'+pct(g.ratings)+'</td><td class="n">'+pct(g.kalshi)+'</td><td class="n hide-s">'+pct(g.poly)+'</td><td class="n hide-s">'+pct(g.vegas)+'</td><td class="n hide-s">'+spread(g.spread)+'</td>'+
+      '<td class="n b">'+pct(g.model)+'</td><td class="n">'+newsPct(g.news_model,g.model)+'</td><td class="n hide-s">'+pct(g.ratings)+'</td><td class="n hide-s">'+newsPct(g.news_ratings,g.ratings)+'</td><td class="n">'+pct(g.kalshi)+'</td><td class="n hide-s">'+pct(g.poly)+'</td><td class="n hide-s">'+pct(g.vegas)+'</td><td class="n hide-s">'+spread(g.spread)+'</td>'+
       '<td class="n '+(e==null||Math.abs(e)<0.05?'':e>0?'pos':'neg')+'">'+(e==null?'—':(e>0?'+':'−')+Math.abs(Math.round(e*100)))+'</td></tr>'});
-  $('bd-table').innerHTML=table('<th class="hide-s">Tip / final</th><th>Away @ Home</th><th class="n">Model</th><th class="n hide-s">Ratings</th><th class="n">Kalshi</th><th class="n hide-s">Polymarket</th><th class="n hide-s">Vegas</th><th class="n hide-s">Home line</th><th class="n" title="Model minus Kalshi, in points of probability">Edge</th>',rows);
+  $('bd-table').innerHTML=table('<th class="hide-s">Tip / final</th><th>Away @ Home</th><th class="n">Model</th><th class="n" title="'+esc(d.news_model)+'">+News</th><th class="n hide-s">Ratings</th><th class="n hide-s" title="'+esc(d.news_ratings_model)+'">Ratings+News</th><th class="n">Kalshi</th><th class="n hide-s">Polymarket</th><th class="n hide-s">Vegas</th><th class="n hide-s">Home line</th><th class="n" title="Model minus Kalshi, in points of probability">Edge</th>',rows);
   [].forEach.call(document.querySelectorAll('#bd-table tr.click'),function(tr){tr.onclick=function(){loadGame(tr.dataset.id)}});
   $('bd-prev').disabled=!d.first||d.date<=d.first;$('bd-next').disabled=!d.last||d.date>=d.last}
 function shift(n){var t=new Date(Date.parse(bd.date+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);loadBoard(t)}
@@ -142,8 +143,13 @@ function sideCard(s){var r=s.rating;
   var last=s.last.map(function(x){return '<span class="pill '+(x.won?'ok':'bad')+'" title="'+esc((x.site==='A'?'at ':x.site==='N'?'vs ':'')+x.opponent)+' '+x.us+'–'+x.them+'">'+(x.won?'W':'L')+'</span>'}).join('');
   return '<div class="card"><h2><button class="linkbtn" style="font-size:17px;font-weight:650;color:var(--ink);text-decoration:none" onclick="openTeam('+s.team_id+')">'+esc(s.team)+'</button></h2>'+
     '<div class="small">'+(r?'Net rating '+num(r.net_rating)+' (#'+r.rank_net+'), offense '+num(r.off_rating)+', defense '+num(r.def_rating)+'. ':'')+(s.elo!=null?'Elo '+Math.round(s.elo)+'. ':'')+(last?'Last '+s.last.length+': '+last:'')+'</div>'+
-    '<h3>Availability news, last 10 days</h3><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(s.news,false))+'</div>'+
+    availBlock(s.avail)+'<h3>Availability news, last 10 days</h3><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(s.news,false))+'</div>'+
     '<h3>Rotation</h3><div class="scroll">'+table('<th>Player</th><th class="n">Min</th><th class="n">Pts</th><th class="n hide-s">Usage</th><th class="n" title="Points over replacement per adjusted game">PORPAG</th>',pl)+'</div></div>'}
+function availBlock(a){if(!a)return '';
+  var head='<h3>Counted by the news models</h3><div class="small">'+(a.logged?'As of the last snapshot, '+dt(a.at)+'.':'If the snapshot ran now.')+' ';
+  if(a.regulars==null)return head+'Fewer than 4 box scores this season: no regulars yet, so nothing is counted.</div>';
+  if(!a.items.length)return head+'Nobody: no regular has a status two outlets (or RotoWire) agree on.</div>';
+  return head+'Worth '+num(a.lost_points)+' points to the other side in v3 (capped at 6).</div><div class="scroll">'+table('<th>Player</th><th class="n">Share</th><th class="n">Weight</th><th class="hide-s">Per</th>',a.items.map(function(i){return '<tr><td>'+esc(i.name)+' '+stPill(i.status)+(i.fresh?'':'<span class="pill" title="Missed the team\'s last game, so v4 treats it as priced">already out</span>')+'</td><td class="n">'+num(i.share,2)+'</td><td class="n">'+i.weight+'</td><td class="small hide-s">'+esc(i.outlets.join(', '))+'</td></tr>'}))+'</div>'}
 function loadGame(id){get('/cbb/api/game?id='+id).then(function(g){if(g.error){return}
   var fin=g.status==='final';
   var snaps=g.snapshots.map(function(s){return '<tr><td style="white-space:nowrap">'+dt(s.at)+'</td><td>'+esc(s.kind)+(s.void_reason?'<span class="pill" title="'+esc(s.void_reason)+'">void</span>':'')+'</td><td>'+esc(s.model)+'</td><td class="n b">'+pct(s.p)+'</td><td class="n">'+pct(s.k)+(s.bid!=null?' <span class="small">'+s.bid+'/'+s.ask+'¢</span>':'')+'</td><td class="n">'+(s.pbid==null&&s.pask==null?'—':pct(s.pm)+' <span class="small">'+num(s.pbid)+'/'+num(s.pask)+'¢</span>')+'</td><td class="n">'+pct(s.v)+'</td><td class="n hide-s">'+spread(s.spread)+'</td><td class="n">'+(s.y==null?'':s.y?'won':'lost')+'</td></tr>'});
