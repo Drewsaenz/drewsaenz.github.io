@@ -542,6 +542,19 @@ only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1.
 there were none before, whatever this file said) start `caffeinate -is` and `npm run -s app` (output to `data/app.log`)
 after a restart. If either is missing after a reboot, run `npm run app` and `nohup caffeinate -is >/dev/null 2>&1 &` by hand.
 
+### `share`: private hosted copy (2026-12-12, for Nick; Drew did not want to share the Mac over Tailscale)
+
+`npm run share` (`scripts/share.ts`) reads every view from the running app and writes `data/share/`: the two pages, the
+tracker, and one JSON file per API view (`d/<url with _>.json`); a small script added to each page turns its `/api/...`
+requests into those files, removes the Health tab and shows when the copy was made. Basketball game pages cover the last
+14 days; every board date, all teams, news and results are kept. `-- --deploy` uploads it with `wrangler pages deploy` to
+`https://$SHARE_PROJECT.pages.dev`, which sits behind Cloudflare Access (email one-time PIN). **It holds private data
+(news facts, CBBD-derived team pages), so it only goes to a locked site**: `isLocked` asks the site for a file without
+logging in and the upload is refused unless Cloudflare answers with its login redirect. `-- --first` uploads a placeholder
+only, so the login can be switched on before any data exists there. Setup steps: README "Private shared site". Token and
+account ID live in `.env` (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SHARE_PROJECT`); Drew enters them, never Claude.
+`node scripts/share-preview.js` serves the copy at http://localhost:3312 the way Pages does.
+
 ### `publish`: shareable page (cron, or on demand)
 
 `npm run publish` (`scripts/publish.ts`) renders the tracker in public mode (`renderTracker(..., { public: true })`: board and

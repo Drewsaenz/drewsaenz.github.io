@@ -57,3 +57,30 @@ itself every 5. Open it with `open reports/tracker.html`.
 npm run typecheck
 npm test
 ```
+
+## Private shared site (for someone with no access to this Mac)
+
+`npm run share` builds `data/share/`: a static copy of Forecast Desk, Football and Basketball, every tab but Health.
+`npm run share -- --deploy` uploads it to a Cloudflare Pages site that sits behind an email login. It refuses to upload
+unless the site answers a logged-out request with Cloudflare's login redirect. Preview the copy locally with
+`node scripts/share-preview.js` (http://localhost:3312).
+
+One-time setup:
+
+1. Create a free Cloudflare account (dash.cloudflare.com).
+2. My Profile > API Tokens > Create Token > Custom token: permission **Account / Cloudflare Pages / Edit**. Copy the token.
+3. Add to `.env` (the account ID is in the dashboard URL and on the Workers & Pages overview):
+   ```
+   CLOUDFLARE_API_TOKEN=...
+   CLOUDFLARE_ACCOUNT_ID=...
+   SHARE_PROJECT=pick-a-name        # the site becomes https://pick-a-name.pages.dev
+   ```
+4. Workers & Pages > Create > Pages > Direct Upload: create a project with that exact name (upload nothing, or any file).
+5. `npm run share -- --first` uploads a placeholder page, no data.
+6. Switch on the login. In the project: Settings > General > **Enable access policy**. Then **Manage** on that policy >
+   Access > Applications > the project > Configure > under Public hostname delete the `*` in Subdomain > Save (rename the
+   application if it complains). Back in the project settings, select Enable access policy again so previews are covered
+   too: there should be two applications, `<name>.pages.dev` and `*.<name>.pages.dev`.
+7. In each application's policy: Action Allow, Include **Emails**: yours and Nick's. Login method: One-time PIN.
+8. Open the site in a private window: it must ask for an email. Then `npm run share -- --deploy`.
+9. Add the hourly cron line from `cron.example`.

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "share-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/share-preview.js"],
+      "port": 3312
+    }
+  ]
+}

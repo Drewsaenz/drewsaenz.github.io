@@ -27,3 +27,6 @@ PATH=/opt/homebrew/bin:/usr/bin:/bin
 15 7 * * 2           cd $PROJECT && npm run -s publish             >> data/jobs.log 2>&1
 5 10-23/2 * * 4,5,6  cd $PROJECT && npm run -s publish             >> data/jobs.log 2>&1
 45 6 * * 0,1         cd $PROJECT && npm run -s publish             >> data/jobs.log 2>&1
+# Private shared copy of Forecast Desk (both sports) on Cloudflare Pages, behind an email login. Needs the app running
+# (the @reboot line) and the CLOUDFLARE_* / SHARE_PROJECT lines in .env. Refuses to upload if the site is not locked.
+50 * * * *           cd $PROJECT && npm run -s share -- --deploy   >> data/jobs.log 2>&1
