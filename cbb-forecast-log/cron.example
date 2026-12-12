@@ -1,7 +1,18 @@
-# cbb-forecast-log cron (America/Chicago). Add to the same crontab as cfb-forecast-log.
-# Edit PROJECT, and PATH to include the folder that holds node (dirname "$(which node)").
-CRON_TZ=America/Chicago
-PROJECT=/Users/drews/Desktop/Home/drewsaenz.github.io/cbb-forecast-log
-PATH=/opt/homebrew/bin:/usr/bin:/bin
+# cbb-forecast-log cron (America/Chicago). Appended to the same crontab as cfb-forecast-log, after its lines,
+# with its own variable (CBB) so cfb's PROJECT is untouched. CRON_TZ and PATH come from the cfb block above it.
+CBB=/Users/drews/Desktop/Home/drewsaenz.github.io/cbb-forecast-log
 # Daily: games from 3 days back to a week ahead, box scores, lines, today's point-in-time ratings (~16 calls).
-43 5 * * *   cd $PROJECT && npm run -s daily -- --players >> data/jobs.log 2>&1
+43 5 * * *     cd $CBB && npm run -s daily -- --players  >> data/jobs.log 2>&1
+# Grade yesterday's rows from what daily stored (no API calls).
+10 6 * * *     cd $CBB && npm run -s resolve             >> data/jobs.log 2>&1
+# Morning snapshot: today's games with an open Kalshi market (window 10:00-14:00; the 12:30 retry is a no-op if 10:00 wrote).
+0 10 * * *     cd $CBB && npm run -s snapshot:morning    >> data/jobs.log 2>&1
+30 12 * * *    cd $CBB && npm run -s snapshot:morning    >> data/jobs.log 2>&1
+# Pregame: games tipping within 90 minutes, once each.
+5,35 * * * *   cd $CBB && npm run -s snapshot:pregame    >> data/jobs.log 2>&1
+# Weekly report.
+40 6 * * 1     cd $CBB && npm run -s report              >> data/jobs.log 2>&1
+# News: TranscriptGPT's hourly watch.js (:17) and rss.js (:27) save CBB shows and articles here; Haiku extracts at :57.
+57 * * * *     cd $CBB && npm run -s news:extract        >> data/jobs.log 2>&1
+# RotoWire's CBB feed holds only its newest 5 items, so it is polled every 15 minutes on its own.
+2,17,32,47 * * * *  cd /Users/drews/Desktop/Home/TranscriptGPT && node rss.js --only rotowire >> data/cron.log 2>&1

@@ -10,9 +10,18 @@
     "daily": "tsx scripts/cbb.ts daily",
     "status": "tsx scripts/cbb.ts status",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "fit": "tsx scripts/forecast.ts fit",
+    "snapshot:morning": "tsx scripts/forecast.ts snapshot morning",
+    "snapshot:pregame": "tsx scripts/forecast.ts snapshot pregame",
+    "snapshot:manual": "tsx scripts/forecast.ts snapshot manual",
+    "resolve": "tsx scripts/forecast.ts resolve",
+    "report": "tsx scripts/forecast.ts report",
+    "news:extract": "tsx scripts/news.ts extract",
+    "news:facts": "tsx scripts/news.ts facts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "better-sqlite3": "^12.4.1",
     "tsx": "^4.20.6",
     "zod": "^4.1.12"

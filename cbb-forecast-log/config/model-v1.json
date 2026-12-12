@@ -1,0 +1,92 @@
+{
+  "model_version": "v1-blend",
+  "anchor_version": "v2-anchor",
+  "fitted_at": "2026-12-12T16:57:38.147Z",
+  "clamp": [
+    0.02,
+    0.98
+  ],
+  "elo": {
+    "b_diff": 0.0044232569820936585,
+    "b_home": 0.5860433139476239,
+    "n": 32384,
+    "seasons": "2021-2026",
+    "log_loss": 0.5665
+  },
+  "net": {
+    "b_diff": 0.08915830421134062,
+    "b_home": 0.7005925698541359,
+    "n": 1516,
+    "seasons": "2027",
+    "log_loss": 0.544
+  },
+  "vegas_sd": 10.95,
+  "anchor": {
+    "a_vegas": 0.8712383790051301,
+    "b_model": 0.18160923788893263,
+    "n": 31588,
+    "seasons": "2021-2026"
+  },
+  "backtest": {
+    "past_leave_one_season_out": {
+      "games_with_line": 31588,
+      "line": {
+        "n": 31588,
+        "brier": 0.1785,
+        "log_loss": 0.5279
+      },
+      "elo": {
+        "n": 31588,
+        "brier": 0.1927,
+        "log_loss": 0.5659
+      },
+      "anchor": {
+        "n": 31588,
+        "brier": 0.1783,
+        "log_loss": 0.527
+      },
+      "half_elo_half_line": {
+        "n": 31588,
+        "brier": 0.1808,
+        "log_loss": 0.5358
+      }
+    },
+    "current_season_holdout": {
+      "period": "2026-11-28..2026-12-12 (net fit on the games before)",
+      "games": 506,
+      "net": {
+        "n": 506,
+        "brier": 0.1866,
+        "log_loss": 0.5427
+      },
+      "elo": {
+        "n": 506,
+        "brier": 0.1939,
+        "log_loss": 0.5707
+      },
+      "v1_blend": {
+        "n": 506,
+        "brier": 0.186,
+        "log_loss": 0.5457
+      },
+      "with_line": {
+        "games": 506,
+        "line": {
+          "n": 506,
+          "brier": 0.1631,
+          "log_loss": 0.4773
+        },
+        "v1_blend": {
+          "n": 506,
+          "brier": 0.186,
+          "log_loss": 0.5457
+        },
+        "v2_anchor": {
+          "n": 506,
+          "brier": 0.1645,
+          "log_loss": 0.4812
+        }
+      }
+    }
+  }
+}

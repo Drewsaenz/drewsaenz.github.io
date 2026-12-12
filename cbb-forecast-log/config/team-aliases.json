@@ -1,0 +1,22 @@
+{
+  "_note": "Kalshi yes_sub_title -> CBBD school, for names the 'St.' = State rule does not cover. Checked against Kalshi's open markets 2026-12-12. Non-Division I teams (Allen, Bryan College, Justice University, LeTourneau, Mount Aloysius, Texas College) are not listed: their games are skipped.",
+  "kalshi": {
+    "Seattle": "Seattle U",
+    "St. Thomas": "St. Thomas-Minnesota",
+    "Central Connecticut St.": "Central Connecticut",
+    "Tennessee-Martin": "UT Martin",
+    "Grambling St.": "Grambling",
+    "American": "American University",
+    "Southeastern Louisiana": "SE Louisiana",
+    "San Jose St.": "San Jos\u00e9 State",
+    "IU Indy": "IU Indianapolis",
+    "University at Albany": "UAlbany",
+    "UMass": "Massachusetts",
+    "Miami (FL)": "Miami",
+    "USC Upstate": "South Carolina Upstate",
+    "Louisiana-Monroe": "UL Monroe",
+    "LIU": "Long Island University",
+    "Maryland-Eastern Shore": "Maryland Eastern Shore",
+    "Appalachian St.": "App State"
+  }
+}

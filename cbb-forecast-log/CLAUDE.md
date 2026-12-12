@@ -6,9 +6,8 @@ market before any money is at risk. **This is NOT a trading bot.** No orders, no
 permission, not even behind a flag.
 
 **Phase 1 (built 2026-12-12): the data.** Everything CollegeBasketballData.com (CBBD) offers that a game model can use,
-in `data/cbb.db`. **Phase 2 (not built): forecasts.** Kalshi market discovery (read-only GET, expected series like
-`KXNCAAMBGAME`, verify first), model v1 fit on past seasons, append-only `forecasts` table, snapshots, resolve, report,
-tracker, publish. Phase 2 designs need Drew's OK first, as in the CFB project.
+in `data/cbb.db`, seasons 2021-2027. **Phase 2 (built 2026-12-12, Drew: "use all this data for my projections"):
+forecasts** (below) and a news pipeline (below). First rows: the 2026-12-12 morning snapshot, 91 games.
 
 ## Hard rules (carried over)
 
@@ -64,3 +63,45 @@ A run that hits its call cap stops with exit code 3 and a warning; everything fe
 four factors), `game_player_stats`, `lines` (per provider: spread, total, moneylines, opening numbers),
 `ratings_daily`, `ratings_snapshots`, `team_season_stats`, `player_season_stats`, `rankings`, `sync_done`.
 All have `raw` JSON except the narrow ones. Home perspective throughout (negative spread = home favored).
+
+## Forecasts (phase 2)
+
+- **Kalshi**: series `KXNCAAMBGAME` (confirmed 2026-12-12; `KXNCAABGAME` has no markets). Two mirror markets per game,
+  `yes_sub_title` = team, prices as dollar strings, markets open about 3 days ahead. `src/kalshi.ts` maps each market
+  to a stored CBBD game (team names via `config/team-aliases.json` `kalshi`, St. = State, kickoff date within a day).
+  Non-D1 opponents are skipped with a warning; any other unmapped market fails the snapshot.
+- **v1-blend** (`src/model/v1.ts`, `config/model-v1.json`): mean of two no-intercept logistic sources (no intercept, so
+  a game's two markets sum to 1), clamped to [0.02, 0.98]. Elo: pre-game Elo diff + home (h = +1/-1/0 neutral), fit on
+  2021-2026 (32,384 games). Net: point-in-time net rating diff (`ratings_daily`, a rating dated D covers tips before
+  10:00 UTC on D) + home, fit on this season's games so far (1,516).
+- **v2-anchor**: `sigmoid(a*logit(vegas) + b*logit(v1))`, fit leave-one-season-out with out-of-fold Elo standing in for
+  v1. Vegas = normal on the spread, sd fit on 2021-2026 (10.95). Lines: Draft Kings, then Bovada, ESPN BET, consensus.
+- First fit (2026-12-12): a 0.871, b 0.182. Past seasons, leave-one-season-out Brier: line 0.1785, Elo 0.1927, anchor
+  0.1783. This season's last third (506 games): line 0.1631, v2 0.1645, v1 0.1860. Same story as football: the line is
+  hard to beat with ratings alone.
+- `npm run fit` (no API calls) refuses once v1/v2 rows exist (`-- --dry-run` still prints the fit). A refit is a new version.
+- **Snapshots** (`src/forecast.ts`): `morning` (10:00-14:00 CT window; today's games by Central date; outside the window
+  `-- --force` logs manual rows), `pregame` (every 30 min, games tipping within 90 min), `manual` (every open market,
+  never scored). One snapshot per game and kind. A morning snapshot fails if today's ratings are not stored. At least
+  half the rows must have a Kalshi quote. ~2 CBBD calls per snapshot.
+- **resolve** grades from stored games (run after `daily`); voids: a pregame row whose tip moved 3+ h, a morning row
+  whose tip moved 24+ h, cancelled games, games unplayed 4+ days after their date (`forecast_voids`).
+- **report**: Brier and log loss per kind and model vs Kalshi and Vegas, one market per game, `reports/cbb-YYYY-MM-DD.md`.
+- Schedule: `cron.example` (append after the cfb block; uses its own `CBB` variable).
+
+## News (phase 2)
+
+- TranscriptGPT (`~/Desktop/Home/TranscriptGPT`) saves collections `cbb shows` (YouTube) and `cbb rss news` (articles)
+  into `data/transcripts/`. `targets.json` routes them here only (`only` / `exclude` per target, `targets.js`), so
+  cfb-forecast-log's hourly extraction never reads basketball.
+- Feeds (rss.json, per-feed `include`/`exclude`/`minChars`): Yahoo CBB, NBC Sports CBB, RotoWire CBB (newest 5 items
+  only, polled every 15 min via `node rss.js --only rotowire`). Channels (channels.json): The Field Of 68, CBS Sports
+  College Basketball, Locked On College Basketball, Hoops HQ Sports, EvanMiya. Rejected in research: ESPN (WAF), CBS
+  RSS, Action Network, On3, SI and Fox feeds. Official reports not yet fetched: NCAA D-I MBB availability (HD
+  Intelligence, referrer-checked), SEC mbbreports, Big 12, A-10.
+- `npm run news:extract` (Haiku, `NEWS_MODEL`; `-- --dry-run` sizes it with no calls) -> `news_facts`: team and player
+  resolved to CBBD (player via this season's `player_season_stats`; a fact with no team takes the team of the one
+  D-I player with that name). Positions G/F/C/coach. `npm run news:facts [-- --team X]` lists them.
+- First run (2026-12-12): 17 articles, 33 facts, 47k in / 10k out tokens (about $0.10).
+- **No model reads the facts yet.** An availability model (player impact from PORPAG / minutes x status weight, faded
+  toward tip like CFB v5) is a new model_version and needs Drew's OK on the design.
