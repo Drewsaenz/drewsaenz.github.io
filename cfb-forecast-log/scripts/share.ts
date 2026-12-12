@@ -38,10 +38,10 @@ window.fetch=function(u,o){var s=String(u);
   return real(u,o)};
 document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('.bar');if(!b)return;
   var h=document.querySelector('nav button[data-tab=health]');if(h)h.remove();
-  var a=document.createElement('a');a.href='/data';a.textContent='Data for AI';a.style.cssText='font-size:13px;margin-left:8px';
+  var a=document.createElement('a');a.href='/data';a.textContent='Data for AI';a.style.cssText='font-size:13px;margin-left:8px;color:var(--muted)';
   var sp=document.querySelector('.sport');if(sp)sp.parentNode.insertBefore(a,sp.nextSibling);
   var n=document.createElement('div');n.style.cssText='flex-basis:100%;font-size:12px;color:var(--muted)';
-  n.textContent='Copy from '+new Date(${JSON.stringify(built)}).toLocaleString('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'2-digit'})+' Central. Refreshed every hour.';b.appendChild(n)})})();
+  n.textContent='Copy from '+new Date(${JSON.stringify(built)}).toLocaleString('en-US',{timeZone:'America/Chicago',weekday:'short',hour:'numeric',minute:'2-digit'})+' Central.';b.appendChild(n)})})();
 </script>`;
 
 async function get(url: string): Promise<{ status: number; text: string }> {
@@ -111,7 +111,7 @@ async function build(): Promise<{ files: number; bytes: number }> {
   await page('/', 'index.html');
   await page('/cbb', 'cbb.html');
   const tracker = await get('/tracker');
-  if (tracker.status === 200) write('tracker.html', tracker.text.replace(/<meta http-equiv="refresh"[^>]*>/i, ''));
+  if (tracker.status === 200) write('tracker.html', tracker.text.replace(/<meta http-equiv="refresh"[^>]*>/i, '').replace(/ id="upd" data-at="[^"]*"/, ''));
 
   // Football
   write(fileFor('/api/whoami'), JSON.stringify({ login: null, owner: false }));
