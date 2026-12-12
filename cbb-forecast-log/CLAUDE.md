@@ -103,8 +103,30 @@ All have `raw` JSON except the narrow ones. Home perspective throughout (negativ
   resolved to CBBD (player via this season's `player_season_stats`; a fact with no team takes the team of the one
   D-I player with that name). Positions G/F/C/coach. `npm run news:facts [-- --team X]` lists them.
 - First run (2026-12-12): 17 articles, 33 facts, 47k in / 10k out tokens (about $0.10).
-- **No model reads the facts yet.** An availability model (player impact from PORPAG / minutes x status weight, faded
-  toward tip like CFB v5) is a new model_version and needs Drew's OK on the design.
+- `npm run news:grade` checks every upcoming-game fact against the team's next box score (did he play?), by outlet.
+  The weekly report carries the same table ("News check").
+
+## Availability models (approved by Drew 2026-12-12, design and fit in `DESIGN-avail.md`)
+
+Logged on every snapshot next to v1/v2 (`src/model/avail.ts`, `config/model-avail.json`). First rows of a kind come at
+the next snapshot of that kind (one snapshot per game and kind).
+
+- **v3-avail**: `logit(v1) + k * (lost(opp) - lost(yes))`, k = 4*phi(0)/vegas_sd per point, lost = 1.1 points x
+  minutes share x status weight per missing regular, capped at 6 per team.
+- **v4-anchor-avail**: v2-anchor + `k * 0.74 * fade * (fresh(opp) - fresh(yes))`, fresh = only players who played the
+  team's last game (news the line may not have priced), fade 1 morning / 0.5 pregame. No line: v3.
+- 1.1 and 0.74 are fit on 2021-2027 player box scores (29,307 games, `scripts/absence-check.py`); status weights (out 1,
+  doubtful .75, questionable .4, limited .25, probable .1), the cap and the fade are priors. Changing any of them after
+  rows exist is a new model_version.
+- Regular: 3+ of the team's last 5 box scores at 15+ mpg (prior games only, 4+ box scores needed). A player out for 3 of
+  the last 5 is not a regular, so long absences cost nothing (football's double count).
+- News layering: official report since the previous game first (none fetched yet; facts with model
+  `availability-report` would be read as one); otherwise each outlet's latest word, 2 outlets or RotoWire alone, most
+  severe status with more than half the votes; recaps, confidence under 0.5, news older than 8 days or before the
+  previous tip (+3 h) are dropped, season-long statuses kept until the player plays a game after them.
+- First day (2026-12-12): no game moved. The facts on hand were long absences (no longer regulars) or single outlets.
+- Player box scores: `daily --players` pulls the last 2 days (2 calls); 2021-2027 are stored.
+- `npm run avail:check [-- --date YYYY-MM-DD] [--all]` previews a day: players, statuses, outlets, points.
 
 ## Basketball screen in Forecast Desk (2026-12-12, for sharing with Nick)
 

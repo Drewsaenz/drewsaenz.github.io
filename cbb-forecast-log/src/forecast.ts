@@ -13,6 +13,7 @@ import type { Db } from './db';
 import { type Cbbd } from './cbbd';
 import { listOpenMarkets, loadAliases, mapMarkets, resolveTeam, cents, type Mapped } from './kalshi';
 import { POLY_SERIES, listPolyEvents, mapPolyEvents, polyPrice, type PolyQuote } from './polymarket';
+import { type Avail, type TeamAvail, loadAvail, predictV3, predictV4, teamAvail } from './model/avail';
 import { NetRatings, ratingDateFor, spreadFor } from './model/data';
 import { brier, logLoss } from './model/math';
 import { homeIndicator, loadModel, predictAnchor, predictV1, vegasProb, type Model } from './model/v1';
@@ -68,10 +69,11 @@ export function gamesWithKind(db: Db, kind: string): Set<number> {
   return new Set(db.prepare('SELECT DISTINCT game_id FROM forecasts WHERE snapshot_kind = ?').pluck().all(kind) as number[]);
 }
 
-export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date; rowKind?: Kind; log: (s: string) => void; warn: (s: string) => void; fetchImpl?: typeof fetch; model?: Model }): Promise<{ inserted: number; selected: number }> {
+export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date; rowKind?: Kind; log: (s: string) => void; warn: (s: string) => void; fetchImpl?: typeof fetch; model?: Model; avail?: Avail }): Promise<{ inserted: number; selected: number }> {
   const now = opts.now ?? new Date();
   const rowKind = opts.rowKind ?? kind;
   const model = opts.model ?? loadModel();
+  const avail = opts.avail ?? loadAvail();
   const season = seasonFor(now);
   const t = now.toISOString().slice(0, 10);
 
@@ -116,6 +118,8 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
   // Ratings must be today's: a morning snapshot on stale ratings writes nothing; pregame and manual warn.
   const nr = new NetRatings(db);
   const snapshot_utc = now.toISOString();
+  const availCache = new Map<number, TeamAvail>();
+  const availOf = (teamId: number) => availCache.get(teamId) ?? availCache.set(teamId, teamAvail(db, avail, season, teamId, snapshot_utc)).get(teamId)!;
   const rows: Record<string, unknown>[] = [];
   let staleTeams = 0;
   for (const m of selected) {
@@ -138,8 +142,15 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
     const quoted = bid !== null && ask !== null && ask > 0;
     const base = { game_id: g.game_id, ticker: m.market.ticker, snapshot_kind: rowKind, snapshot_utc, yes_bid: bid, yes_ask: ask, market_mid: quoted ? (bid! + ask!) / 200 : null, vegas_spread: spread, vegas_prob: pv, ...polyPrice(poly.get(g.game_id), m.yes_team) };
     rows.push({ ...base, model_version: model.model_version, my_prob: pred.prob });
-    rows.push({ ...base, model_version: model.anchor_version, my_prob: predictAnchor(model, pred.prob, pv) });
-    opts.log(`${m.market.ticker}: ${m.yes_team} v1=${pred.prob.toFixed(3)} (elo ${pred.elo?.toFixed(3) ?? '-'}, net ${pred.net?.toFixed(3) ?? '-'}) v2=${(rows[rows.length - 1].my_prob as number).toFixed(3)} mkt=${base.market_mid?.toFixed(3) ?? 'n/a'} poly=${base.poly_mid?.toFixed(3) ?? 'n/a'} vegas=${pv?.toFixed(3) ?? 'n/a'}`);
+    const p2 = predictAnchor(model, pred.prob, pv);
+    rows.push({ ...base, model_version: model.anchor_version, my_prob: p2 });
+    const ay = availOf(yesId);
+    const ao = availOf(oppId);
+    const p3 = predictV3(model, avail, pred.prob, ay, ao);
+    const p4 = predictV4(model, avail, pred.prob, pv, ay, ao, rowKind);
+    rows.push({ ...base, model_version: avail.v3_version, my_prob: p3 });
+    rows.push({ ...base, model_version: avail.v4_version, my_prob: p4 });
+    opts.log(`${m.market.ticker}: ${m.yes_team} v1=${pred.prob.toFixed(3)} (elo ${pred.elo?.toFixed(3) ?? '-'}, net ${pred.net?.toFixed(3) ?? '-'}) v2=${p2.toFixed(3)} v3=${p3.toFixed(3)} v4=${p4.toFixed(3)} mkt=${base.market_mid?.toFixed(3) ?? 'n/a'} poly=${base.poly_mid?.toFixed(3) ?? 'n/a'} vegas=${pv?.toFixed(3) ?? 'n/a'}`);
   }
   if (staleTeams > 0) {
     const msg = `${staleTeams} market(s) priced on net ratings older than ${rdate}: today's ratings are not posted yet`;

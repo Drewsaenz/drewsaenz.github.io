@@ -14,6 +14,7 @@ import { openDb } from '../src/db';
 import { loadEnv } from '../src/env';
 import { KINDS, MORNING, type Kind, inMorningWindow, resolve, scores, snapshot } from '../src/forecast';
 import { log, runJob } from '../src/log';
+import { gradeFacts } from '../src/model/avail';
 import { fitModel } from '../src/model/fit';
 import { MODEL_FILE } from '../src/model/v1';
 import { DATA_DIR } from '../src/paths';
@@ -80,6 +81,10 @@ runJob(cmd === 'snapshot' ? `cbb:snapshot:${rowKind}` : `cbb:${cmd}`, async () =
       ...rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.model.localeCompare(b.model)).map((r) => `| ${r.kind} | ${r.model} | ${r.n} | ${f(r.model_brier)} | ${f(r.kalshi_brier)} | ${f(r.poly_brier)} (${r.n_poly}) | ${f(r.vegas_brier)} (${r.n_vegas}) | ${f(r.model_ll)} |`),
     ];
     if (rows.length === 0) lines.push('', 'Nothing graded yet.');
+    const graded = gradeFacts(db);
+    lines.push('', '## News check', '', 'Each upcoming-game fact against the box score of the team\'s next game: how often the player played.', '');
+    if (graded.length === 0) lines.push('No graded facts yet.');
+    else lines.push('| Outlet | Status | Facts | Played |', '|---|---|---:|---:|', ...graded.map((g) => `| ${g.channel} | ${g.status} | ${g.n} | ${g.played} (${Math.round((100 * g.played) / g.n)}%) |`));
     const out = path.join(path.dirname(DATA_DIR), 'reports', `cbb-${new Date().toISOString().slice(0, 10)}.md`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, `${lines.join('\n')}\n`);

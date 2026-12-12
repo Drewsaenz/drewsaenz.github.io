@@ -1,0 +1,18 @@
+{
+  "_note": "v3-avail and v4-anchor-avail (DESIGN-avail.md, approved by Drew 2026-12-12). beta_v3 and beta_v4 are fit on 2021-2027 box scores (scripts/absence-check.py, minutes-share measure: 1.11 vs Elo, 0.74 left after the line); the rest are priors. Changing any number after rows exist is a new model_version.",
+  "v3_version": "v3-avail",
+  "v4_version": "v4-anchor-avail",
+  "beta_v3": 1.1,
+  "beta_v4": 0.74,
+  "status_weights": { "out": 1, "doubtful": 0.75, "questionable": 0.4, "limited": 0.25, "probable": 0.1, "available": 0, "returning": 0 },
+  "team_cap": 6,
+  "regular": { "last_games": 5, "min_played": 3, "min_mpg": 15, "min_prior_games": 4 },
+  "sources": {
+    "min_confidence": 0.5,
+    "lookback_days": 8,
+    "game_hours": 3,
+    "trusted_alone": ["RotoWire College Basketball"],
+    "official_model": "availability-report"
+  },
+  "v4_pregame_fade": 0.5
+}

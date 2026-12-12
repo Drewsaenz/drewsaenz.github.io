@@ -1,6 +1,6 @@
 # Proposal: availability models for CBB (v3-avail, v4-anchor-avail)
 
-Status: **design only, nothing built, waiting on Drew's OK** (2026-12-12). Nothing here logs rows. The player backfill
+Status: **built and logging** (Drew: "Yes, build them", 2026-12-12). See CLAUDE.md "Availability models" for what shipped. The player backfill
 Drew approved ("Backfill only first") is done and the weights below are fit on it.
 
 ## The question

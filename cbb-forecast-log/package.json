@@ -18,7 +18,9 @@
     "resolve": "tsx scripts/forecast.ts resolve",
     "report": "tsx scripts/forecast.ts report",
     "news:extract": "tsx scripts/news.ts extract",
-    "news:facts": "tsx scripts/news.ts facts"
+    "news:facts": "tsx scripts/news.ts facts",
+    "avail:check": "tsx scripts/avail.ts check",
+    "news:grade": "tsx scripts/avail.ts grade"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
