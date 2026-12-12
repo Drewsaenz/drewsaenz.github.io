@@ -73,7 +73,8 @@ One-time setup:
    ```
    CLOUDFLARE_API_TOKEN=...
    CLOUDFLARE_ACCOUNT_ID=...
-   SHARE_PROJECT=pick-a-name        # the site becomes https://pick-a-name.pages.dev
+   SHARE_PROJECT=pick-a-name        # the Pages project name
+   SHARE_SITE=https://pick-a-name.pages.dev   # the address Cloudflare shows for it (it may add a suffix)
    ```
 4. Workers & Pages > Create > Pages > Direct Upload: create a project with that exact name (upload nothing, or any file).
 5. `npm run share -- --first` uploads a placeholder page, no data.

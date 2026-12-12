@@ -12,7 +12,8 @@
  * How: reads every view from the running app (http://127.0.0.1:3300), writes each response to d/<name>.json, and adds
  * a small script to the two pages that turns their /api/... requests into those files. No actions, no Health tab.
  * Needs in .env for --deploy / --first: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit), CLOUDFLARE_ACCOUNT_ID,
- * SHARE_PROJECT (the Pages project name; the site is https://<SHARE_PROJECT>.pages.dev).
+ * SHARE_PROJECT (the Pages project name), SHARE_SITE (its address, https://<name>.pages.dev; needed when Cloudflare
+ * added a suffix to the name).
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -120,7 +121,8 @@ if (require.main === module) {
   runJob('share', async () => {
     loadEnv();
     const project = process.env.SHARE_PROJECT;
-    const site = `https://${project}.pages.dev`;
+    // Cloudflare may add a suffix to the address (dinner-planner -> dinner-planner-2yz.pages.dev): SHARE_SITE overrides.
+    const site = (process.env.SHARE_SITE ?? `https://${project}.pages.dev`).replace(/\/+$/, '');
     if (args.includes('--first')) {
       if (!project) throw new Error('SHARE_PROJECT is not set in .env');
       const dir = path.join(DATA_DIR, 'share-placeholder');

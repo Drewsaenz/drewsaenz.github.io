@@ -552,7 +552,8 @@ requests into those files, removes the Health tab and shows when the copy was ma
 (news facts, CBBD-derived team pages), so it only goes to a locked site**: `isLocked` asks the site for a file without
 logging in and the upload is refused unless Cloudflare answers with its login redirect. `-- --first` uploads a placeholder
 only, so the login can be switched on before any data exists there. Setup steps: README "Private shared site". Token and
-account ID live in `.env` (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SHARE_PROJECT`); Drew enters them, never Claude.
+account ID live in `.env` (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SHARE_PROJECT`, and `SHARE_SITE` when Cloudflare
+added a suffix to the address); Drew enters them, never Claude.
 `node scripts/share-preview.js` serves the copy at http://localhost:3312 the way Pages does.
 
 ### `publish`: shareable page (cron, or on demand)
