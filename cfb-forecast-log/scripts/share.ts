@@ -1,7 +1,7 @@
 /**
  * npm run share                 build data/share/: a static copy of Forecast Desk (Football and Basketball screens)
  * npm run share -- --deploy     build, then upload it to the private Cloudflare Pages site (hourly cron)
- * npm run share -- --first      upload a placeholder page only: creates the site so the login can be switched on
+ * npm run share -- --first      create the Pages project and upload a placeholder page only, so the login can be switched on
  *                               before any data goes up
  *
  * For sharing with someone who has no access to this Mac (Nick, 2026-12-12). The site sits behind Cloudflare Access
@@ -129,6 +129,13 @@ if (require.main === module) {
       fs.rmSync(dir, { recursive: true, force: true });
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Setting up</title><p>Setting up.</p>');
+      // Create the Pages project if it is not there yet (the dashboard's Create flow now makes Workers, not Pages).
+      for (const k of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']) if (!process.env[k]) throw new Error(`${k} is not set in .env`);
+      try {
+        execFileSync('npx', ['--yes', 'wrangler@4', 'pages', 'project', 'create', project, '--production-branch=main'], { stdio: 'inherit', env: process.env });
+      } catch {
+        log.warn(`could not create the Pages project "${project}" (fine if it already exists); trying the upload`);
+      }
       upload(dir, project);
       log.info(`placeholder is up at ${site}. Now switch on the login (see README "Private shared site"), then: npm run share -- --deploy`);
       return;

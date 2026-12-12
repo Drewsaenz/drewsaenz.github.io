@@ -76,8 +76,9 @@ One-time setup:
    SHARE_PROJECT=pick-a-name        # the Pages project name
    SHARE_SITE=https://pick-a-name.pages.dev   # the address Cloudflare shows for it (it may add a suffix)
    ```
-4. Workers & Pages > Create > Pages > Direct Upload: create a project with that exact name (upload nothing, or any file).
-5. `npm run share -- --first` uploads a placeholder page, no data.
+4. (Nothing to do in the dashboard: its Create flow now makes Workers, not Pages.)
+5. `npm run share -- --first` creates the Pages project and uploads a placeholder page, no data. Its output shows the
+   site's address; put that in `SHARE_SITE` if it differs from `https://<SHARE_PROJECT>.pages.dev`.
 6. Switch on the login. In the project: Settings > General > **Enable access policy**. Then **Manage** on that policy >
    Access > Applications > the project > Configure > under Public hostname delete the `*` in Subdomain > Save (rename the
    application if it complains). Back in the project settings, select Enable access policy again so previews are covered
