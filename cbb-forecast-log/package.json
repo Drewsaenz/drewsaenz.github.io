@@ -1,0 +1,25 @@
+{
+  "name": "cbb-forecast-log",
+  "version": "0.1.0",
+  "private": true,
+  "description": "College basketball data log (CollegeBasketballData.com) for a forecast log like cfb-forecast-log. Read-only GETs; no orders.",
+  "scripts": {
+    "info": "tsx scripts/cbb.ts info",
+    "backfill": "tsx scripts/cbb.ts backfill",
+    "ratings:history": "tsx scripts/cbb.ts ratings-history",
+    "daily": "tsx scripts/cbb.ts daily",
+    "status": "tsx scripts/cbb.ts status",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "tsx": "^4.20.6",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.9.1",
+    "typescript": "^5.9.3"
+  }
+}

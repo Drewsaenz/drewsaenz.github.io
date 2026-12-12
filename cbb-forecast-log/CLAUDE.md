@@ -1,0 +1,59 @@
+# cbb-forecast-log — CLAUDE.md
+
+College basketball sibling of `../cfb-forecast-log`. Same goal, same rules: log Drew's own win probabilities next to
+Kalshi and the Vegas line at fixed times, score them after the games, and find out cheaply whether a model beats the
+market before any money is at risk. **This is NOT a trading bot.** No orders, no Kalshi auth, no API keys with trading
+permission, not even behind a flag.
+
+**Phase 1 (built 2026-12-12): the data.** Everything CollegeBasketballData.com (CBBD) offers that a game model can use,
+in `data/cbb.db`. **Phase 2 (not built): forecasts.** Kalshi market discovery (read-only GET, expected series like
+`KXNCAAMBGAME`, verify first), model v1 fit on past seasons, append-only `forecasts` table, snapshots, resolve, report,
+tracker, publish. Phase 2 designs need Drew's OK first, as in the CFB project.
+
+## Hard rules (carried over)
+
+1. Append-only forecast log once phase 2 exists; fixed snapshot times; manual rows never scored.
+2. Model versions immutable: a change is a new `model_version`.
+3. Fail loud, write nothing partial: every response is validated before it is stored, each window or season block is
+   one transaction.
+4. GET only. Kalshi read-only and unauthenticated.
+5. Never print or read `.env`. Keys never go in chat or in the repo.
+6. **Shared allowance.** CBB and CFB draw on one monthly CBBD/CFBD call pool (`/info` says `sharedPool`). The football
+   jobs come first: every run has a hard cap (`CBBD_MAX_CALLS`, default 400), and big backfills are run by hand, one
+   season at a time, after `npm run info`.
+
+## Source: CollegeBasketballData (api.collegebasketballdata.com)
+
+- Auth `Authorization: Bearer $CBBD_API_KEY` (falls back to `CFBD_API_KEY`). Endpoint list and response shapes come
+  from the official client (`npm view cbbd`, 1.32.1); `src/cbbd.ts` validates the fields we break out and keeps each
+  whole row as `raw` JSON, so nothing the API returns is lost.
+- Seasons are numbered by the year they end (2025-26 = 2026). `checkSeason` fails loud if the feed disagrees.
+- Date-range endpoints (`/games`, `/games/teams`, `/games/players`, `/lines`) are pulled in 3-day windows (players: 1 day).
+  The API's row cap is undocumented: a response of `SPLIT_AT` (1000) rows or more is split in half and refetched.
+- Windows that ended 3+ days ago are final: cached in `data/cache/cbbd/` and recorded in `sync_done`, never fetched again.
+- `/ratings/history`: daily point-in-time adjusted efficiency + SRS (`ratings_daily`). Tier 2 has the current season
+  only; earlier seasons need Tier 3. This is the leak-free rating input for the current season.
+- Past seasons: every game row carries both teams' **pre-game Elo** (`home_elo_start`, `away_elo_start`), leak-free.
+  `ratings_snapshots` for a finished season are end-of-season values (as_of = Apr 30) and leak into any fit on it.
+- `ratings_snapshots` also keeps our own daily copy of `/ratings/adjusted`, `/ratings/srs`, `/ratings/elo` (as_of = UTC date).
+- Not pulled (heavy, no model use yet): play-by-play, lineups, substitutions, shooting splits, recruiting, portal, draft.
+
+## Commands
+
+| Command | Calls | Does |
+|---|---|---|
+| `npm run info` | 1 | Key check: tier, products, calls used/left this month, reset date |
+| `npm run backfill -- --season 2025 [--players]` | ~180 (+~165 with players) | One season: teams, games, team box scores, lines, season stats, rankings, end-of-season ratings. Resumable |
+| `npm run backfill -- --from 2021 --to 2025` | ~900 | Several seasons |
+| `npm run ratings:history [-- --season 2026]` | 1/day of season | Daily point-in-time ratings since Nov 1 |
+| `npm run daily [-- --players]` | ~16 (+2) | Cron: games -3..+7 days, box scores, lines, today's ratings; player season stats Mondays |
+| `npm run status` | 0 | What is stored, by season |
+
+A run that hits its call cap stops with exit code 3 and a warning; everything fetched is saved; rerun to continue.
+
+## Tables (`db/schema.sql`)
+
+`conferences`, `teams`, `games` (scores, status, seeds, pre/post Elo), `game_team_stats` (pace, possessions, rating,
+four factors), `game_player_stats`, `lines` (per provider: spread, total, moneylines, opening numbers),
+`ratings_daily`, `ratings_snapshots`, `team_season_stats`, `player_season_stats`, `rankings`, `sync_done`.
+All have `raw` JSON except the narrow ones. Home perspective throughout (negative spread = home favored).

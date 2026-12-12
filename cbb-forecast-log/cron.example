@@ -1,0 +1,7 @@
+# cbb-forecast-log cron (America/Chicago). Add to the same crontab as cfb-forecast-log.
+# Edit PROJECT, and PATH to include the folder that holds node (dirname "$(which node)").
+CRON_TZ=America/Chicago
+PROJECT=/Users/drews/Desktop/Home/drewsaenz.github.io/cbb-forecast-log
+PATH=/opt/homebrew/bin:/usr/bin:/bin
+# Daily: games from 3 days back to a week ahead, box scores, lines, today's point-in-time ratings (~16 calls).
+43 5 * * *   cd $PROJECT && npm run -s daily -- --players >> data/jobs.log 2>&1
