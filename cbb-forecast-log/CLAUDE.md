@@ -97,8 +97,7 @@ All have `raw` JSON except the narrow ones. Home perspective throughout (negativ
 - Feeds (rss.json, per-feed `include`/`exclude`/`minChars`): Yahoo CBB, NBC Sports CBB, RotoWire CBB (newest 5 items
   only, polled every 15 min via `node rss.js --only rotowire`). Channels (channels.json): The Field Of 68, CBS Sports
   College Basketball, Locked On College Basketball, Hoops HQ Sports, EvanMiya. Rejected in research: ESPN (WAF), CBS
-  RSS, Action Network, On3, SI and Fox feeds. Official reports: see "Official availability reports" below; MVC uses
-  the same vendor but is not fetched.
+  RSS, Action Network, On3, SI and Fox feeds. Official reports: see "Official availability reports" below.
 - `npm run news:extract` (Haiku, `NEWS_MODEL`; `-- --dry-run` sizes it with no calls) -> `news_facts`: team and player
   resolved to CBBD (player via this season's `player_season_stats`; a fact with no team takes the team of the one
   D-I player with that name). Positions G/F/C/coach. `npm run news:facts [-- --team X]` lists them.
@@ -158,7 +157,7 @@ trading code in `~/Projects/kalshi` is not used. The file imports nothing, and c
 
 ## Official availability reports (2026-12-12, Drew: "add the NCAA and SEC availability report fetchers")
 
-- Fetch: TranscriptGPT's `availability.js --only SEC-MBB,NCAA-MBB,B12-MBB,A10-MBB,ACC-MBB,BE-MBB,B10-MBB` (sources in its `availability.json`, `default: false` so
+- Fetch: TranscriptGPT's `availability.js --only SEC-MBB,NCAA-MBB,B12-MBB,A10-MBB,ACC-MBB,BE-MBB,B10-MBB,MVC-MBB` (sources in its `availability.json`, `default: false` so
   the football cron's plain run is unchanged). Both come from the vendor HD Intelligence, public and without login:
   - SEC-MBB: `POST app.hdintelligence.com/api/get-publish-public` with sport "Men's Basketball" (football's request with
     another sport). SEC conference games, so expect reports from early January.
@@ -170,6 +169,7 @@ trading code in `~/Projects/kalshi` is not used. The file imports nothing, and c
     `ACC` / `BE` / `B10`. Big East and Big Ten had live "Game Day" reports that day (morning of the game, about 3 hours
     before tip), stored: 10 facts. Basketball rows carry no position ("#1 Jay Rodgers"); the fetcher's `splitName` and
     `cleanName` here both drop the jersey. A "Report Pending" game has no rows and stores nothing.
+  - MVC-MBB (Missouri Valley, added 2026-12-12, Drew: "sure"): organization `MVC`; first report expected Dec 14.
   - Every school name in the vendor widget's conference lists (104) resolves to CBBD; Southern California, Southern Ill.,
     St. John's (NY) and UNI are aliased. Players who have not played this season get no athlete id (cannot be regulars).
   - NCAA-MBB: `GET par.hdintelligence-app.com/api/ncaa-publish-mbb`, the feed behind ncaa.com's D-I men's page. Games carry
