@@ -70,7 +70,7 @@ lost(team) = sum over the team's regulars of  beta * share * status_weight
 For each player, from facts with `game_ref` upcoming or season, confidence >= 0.5, **posted since the team's previous
 tip** (season-long statuses stated earlier still count; recaps never count):
 
-1. **Official availability report** (NCAA D-I MBB report, SEC, Big 12, A-10; fetchers not built yet) posted since the
+1. **Official availability report** (NCAA D-I MBB report and SEC fetched since 2026-12-12; Big 12, A-10 not) posted since the
    previous game is the whole truth up to its posting time: listed players get its status, unlisted count as
    available. Later news can add to it or lower a Questionable; it cannot lower an Out.
 2. Otherwise a status counts when **2 outlets** say it, or **RotoWire alone** (one blurb per player, sourced to the
@@ -103,11 +103,11 @@ b x 1.1 = 0.2 points; the fit says the line leaves 0.74.)
 |---|---|---|
 | Player box scores in `daily` (yesterday + today) | ~3/day | Keeps "regular" and news grading current |
 | Past-season player box scores, 2021-2026 | done (1,101) | 2026-12-12 |
-| Official report fetchers | 0 CBBD | NCAA report is referrer-checked (HD Intelligence); SEC page is plain. Same pattern as TranscriptGPT's `availability.js` |
+| Official report fetchers | 0 CBBD | Built 2026-12-12 (SEC-MBB, NCAA-MBB): see CLAUDE.md "Official availability reports" |
 | Haiku extraction | ~$1/day at current volume | Already running once the cron is installed |
 
 ## Decisions for Drew
 
 1. Build v3-avail and v4-anchor-avail as above (logged next to v1/v2 from the next morning snapshot)?
 2. ~~Past-season player backfill~~ done 2026-12-12; beta fit above.
-3. Fetch the official reports (NCAA, SEC first)?
+3. ~~Fetch the official reports (NCAA, SEC first)?~~ built 2026-12-12.

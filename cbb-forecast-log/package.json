@@ -19,6 +19,7 @@
     "report": "tsx scripts/forecast.ts report",
     "news:extract": "tsx scripts/news.ts extract",
     "news:facts": "tsx scripts/news.ts facts",
+    "news:availability": "tsx scripts/news.ts availability",
     "avail:check": "tsx scripts/avail.ts check",
     "news:grade": "tsx scripts/avail.ts grade"
   },

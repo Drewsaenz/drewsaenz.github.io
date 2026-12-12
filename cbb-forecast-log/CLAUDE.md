@@ -97,8 +97,8 @@ All have `raw` JSON except the narrow ones. Home perspective throughout (negativ
 - Feeds (rss.json, per-feed `include`/`exclude`/`minChars`): Yahoo CBB, NBC Sports CBB, RotoWire CBB (newest 5 items
   only, polled every 15 min via `node rss.js --only rotowire`). Channels (channels.json): The Field Of 68, CBS Sports
   College Basketball, Locked On College Basketball, Hoops HQ Sports, EvanMiya. Rejected in research: ESPN (WAF), CBS
-  RSS, Action Network, On3, SI and Fox feeds. Official reports not yet fetched: NCAA D-I MBB availability (HD
-  Intelligence, referrer-checked), SEC mbbreports, Big 12, A-10.
+  RSS, Action Network, On3, SI and Fox feeds. Official reports: see "Official availability reports" below; Big 12,
+  ACC, Big East, A-10, MVC and Big Ten use the same vendor but are not fetched.
 - `npm run news:extract` (Haiku, `NEWS_MODEL`; `-- --dry-run` sizes it with no calls) -> `news_facts`: team and player
   resolved to CBBD (player via this season's `player_season_stats`; a fact with no team takes the team of the one
   D-I player with that name). Positions G/F/C/coach. `npm run news:facts [-- --team X]` lists them.
@@ -120,8 +120,7 @@ the next snapshot of that kind (one snapshot per game and kind).
   rows exist is a new model_version.
 - Regular: 3+ of the team's last 5 box scores at 15+ mpg (prior games only, 4+ box scores needed). A player out for 3 of
   the last 5 is not a regular, so long absences cost nothing (football's double count).
-- News layering: official report since the previous game first (none fetched yet; facts with model
-  `availability-report` would be read as one); otherwise each outlet's latest word, 2 outlets or RotoWire alone, most
+- News layering: official report since the previous game first (facts with model `availability-report`); otherwise each outlet's latest word, 2 outlets or RotoWire alone, most
   severe status with more than half the votes; recaps, confidence under 0.5, news older than 8 days or before the
   previous tip (+3 h) are dropped, season-long statuses kept until the player plays a game after them.
 - First day (2026-12-12): no game moved. The facts on hand were long absences (no longer regulars) or single outlets.
@@ -156,3 +155,23 @@ trading code in `~/Projects/kalshi` is not used. The file imports nothing, and c
   it on the Board, in each game's snapshots and in Results.
 - First check (2026-12-12, on a copy): 199 events, 147 matched; of 318 markets 271 had a Polymarket quote and 196 a tight
   mid, on average 0.4 points from Kalshi (largest gap 2.5).
+
+## Official availability reports (2026-12-12, Drew: "add the NCAA and SEC availability report fetchers")
+
+- Fetch: TranscriptGPT's `availability.js --only SEC-MBB,NCAA-MBB` (sources in its `availability.json`, `default: false` so
+  the football cron's plain run is unchanged). Both come from the vendor HD Intelligence, public and without login:
+  - SEC-MBB: `POST app.hdintelligence.com/api/get-publish-public` with sport "Men's Basketball" (football's request with
+    another sport). SEC conference games, so expect reports from early January.
+  - NCAA-MBB: `GET par.hdintelligence-app.com/api/ncaa-publish-mbb`, the feed behind ncaa.com's D-I men's page. Games carry
+    a `Region`, so it looks built for the NCAA tournament; expect `{}` until March.
+  - Both returned `{}` (nothing posted) on 2026-12-12. A file is written to `data/availability/<source>/` only when the
+    reports change. The fetcher is a POST, so it stays in TranscriptGPT (this project is GET-only).
+- Store: `npm run news:availability` (`src/availability.ts`, ported from football): one team per report becomes facts at
+  confidence 1, `model = 'availability-report'`, as_of = posting time, long-term Out (`exempt`) is season scope. An
+  "Available" row is stored only when it clears a non-available fact for that player from the last 21 days. A report
+  team that does not resolve to a CBBD school fails the job (add it to `config/team-aliases.json` `kalshi`).
+- Cron: fetch at :20/:50 and store at :25/:55, 08:00-23:59 daily (`cron.example`), ahead of the :35/:05 pregame snapshot.
+- Known gap (as in football): a report that lists nobody for a team stores no facts, so it does not clear that team's
+  news the way a listed report does.
+- Checked 2026-12-12 on a copy of the database with a made-up SEC report: Oklahoma's Xzayvier Brown (0.81 share) Out moved
+  v3 0.89 points; v4 stayed 0 because he had missed the previous game too (already priced); the rerun stored nothing.
