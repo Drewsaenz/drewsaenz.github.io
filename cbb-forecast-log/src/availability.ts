@@ -75,7 +75,8 @@ export function localToUtc(date: string, time: string, zone: string | null): str
   return new Date(t).toISOString();
 }
 
-export const cleanName = (name: string) => name.replace(/\s*["“][^"”]*["”]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+/** Drop a leading jersey ("#1 Jay Rodgers", in files saved before the fetcher split it) and quoted nicknames. */
+export const cleanName = (name: string) => name.replace(/^#\S+\s+/, '').replace(/\s*["“][^"”]*["”]\s*/g, ' ').replace(/\s+/g, ' ').trim();
 
 export interface TeamReport {
   url: string;
