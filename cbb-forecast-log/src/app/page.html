@@ -90,6 +90,13 @@ td.main,th.main{font-weight:650;background:color-mix(in srgb,var(--accent) 9%,tr
 .tname{font:inherit;font-size:19px;font-weight:700;letter-spacing:-.01em;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;text-align:left}.tname:hover{text-decoration:underline}
 .thead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.thead .pill{margin-left:2px}
 @media (max-width:520px){.hero .tn{font-size:17px}.hero .pts{font-size:26px}.hero{gap:8px}.stats{grid-template-columns:repeat(2,1fr)}}
+.pl{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:4px 18px;padding:11px 2px;border-top:1px solid var(--line)}
+.pl .who{font-weight:650;font-size:14px}.pl .who .small{font-weight:400}.pl .tags{margin-top:3px}.pl .tags .pill:first-child{margin-left:0}
+.pl .what{font-size:14px;min-width:0}.pl .what .small{margin-top:2px}
+details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;color:var(--muted)}
+.old{padding:6px 0 6px 10px;margin-top:6px;border-top:1px dashed var(--line);font-size:13px}.old .pill{margin-left:0}
+.nsum{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.nsum .pill{margin-left:0}
+@media (max-width:600px){.pl{grid-template-columns:1fr}}
 .show-s{display:none}@media (max-width:600px){.hide-s{display:none}.show-s{display:block}th,td{padding:6px 4px}}
 </style></head>
 <body>
@@ -122,6 +129,7 @@ td.main,th.main{font-weight:650;background:color-mix(in srgb,var(--accent) 9%,tr
     <div class="small">Facts pulled from articles (Yahoo, NBC Sports, RotoWire) and show transcripts (The Field Of 68, CBS Sports, Locked On, Hoops HQ, EvanMiya). The news models (v3-avail, v4-anchor-avail) count a player only when he is a regular and two outlets, or RotoWire, agree on his status; each game's page lists who they counted.</div>
     <div class="row" style="margin-top:10px"><select id="nw-days"><option value="1">Last day</option><option value="3" selected>Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select>
       <label><input type="checkbox" id="nw-recap" checked> Hide recaps of games already played</label><input type="text" id="nw-q" placeholder="Filter team or player" style="flex:1;min-width:140px"></div>
+    <div class="row"><div class="chips" id="nw-chips" role="group" aria-label="Filter by status"></div></div>
     <div id="nw-list"></div></div>
   <div class="card"><h2>Sources</h2><div class="scroll" id="nw-src"></div></div>
 </section>
@@ -311,11 +319,27 @@ function openTeam(id){show('teams');get('/cbb/api/team?id='+id).then(function(t)
 /* ---------- News ---------- */
 var nw=null;
 function loadNews(){get('/cbb/api/news?days='+$('nw-days').value).then(function(d){nw=d;renderNews()})}
-function renderNews(){var q=$('nw-q').value.toLowerCase(),hide=$('nw-recap').checked;
-  var html=nw.teams.map(function(t){var fs=t.facts.filter(function(f){return(!hide||f.game_ref!=='previous')&&(!q||(t.team+' '+(f.player||'')).toLowerCase().indexOf(q)>=0)});if(!fs.length)return '';
-    var out={};fs.forEach(function(f){if(f.status==='out'&&f.player)out[f.player]=1});var n=Object.keys(out).length;
-    return '<details class="tgroup"'+(q?' open':'')+'><summary>'+esc(t.team)+(n?'<span class="pill bad">'+n+' out</span>':'')+' <span class="small">'+fs.length+' fact'+(fs.length>1?'s':'')+', latest '+ago(fs[0].as_of)+'</span>'+(t.team_id?' <button class="linkbtn" onclick="event.preventDefault();openTeam('+t.team_id+')">team page</button>':'')+'</summary><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(fs,false))+'</div></details>'}).join('');
-  $('nw-list').innerHTML=html||'<div class="empty">No facts in this window.</div>';
+var SEV={out:0,doubtful:1,questionable:2,limited:3,probable:4,returning:5,available:6};
+function ncat(s){return s==='out'||s==='doubtful'?'out':s==='questionable'||s==='limited'?'maybe':s==='probable'||s==='returning'||s==='available'?'back':'other'}
+function npill(s){var c=s==='out'?'bad':(s==='doubtful'||s==='questionable'||s==='limited')?'warn':(s==='available'||s==='returning'||s==='probable')?'ok':'';return '<span class="pill '+c+'">'+esc(s)+'</span>'}
+// Facts, newest first, become one entry per player: his latest word, with the earlier reports behind it. Worst status first.
+function nplayers(fs){var by={},out=[];fs.forEach(function(f){var k=f.player||'',p=by[k];if(!p){p=by[k]={name:f.player,pos:f.position,latest:f,older:[]};out.push(p)}else p.older.push(f)});
+  return out.sort(function(a,b){var x=SEV[a.latest.status],y=SEV[b.latest.status];x=x==null?9:x;y=y==null?9:y;return x-y||(a.latest.as_of<b.latest.as_of?1:-1)})}
+function nsrc(f){var s=esc(f.source||'');if(f.url&&/^https?:/.test(f.url))s='<a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+(s||'source')+'</a>';return s+(s?' · ':'')+dt(f.as_of)}
+function nplayer(p){var f=p.latest;return '<div class="pl"><div class="who">'+esc(p.name||'Team note')+(p.pos&&p.pos!=='unknown'?' <span class="small">'+esc(p.pos)+'</span>':'')+'<div class="tags">'+npill(f.status)+(f.official?'<span class="pill ok">Official</span>':'')+(f.game_ref==='previous'?'<span class="pill">recap</span>':'')+(f.game_ref==='season'?'<span class="pill">season</span>':'')+'</div></div>'+
+  '<div class="what">'+esc(f.detail||'')+'<div class="small">'+nsrc(f)+'</div>'+(p.older.length?'<details class="more"><summary>'+p.older.length+' earlier report'+(p.older.length===1?'':'s')+'</summary>'+p.older.slice(0,30).map(function(o){return '<div class="old">'+npill(o.status)+' '+esc(o.detail||'')+'<div class="small">'+nsrc(o)+'</div></div>'}).join('')+'</details>':'')+'</div></div>'}
+function ncounts(ps){var c={out:0,maybe:0,back:0};ps.forEach(function(p){var k=ncat(p.latest.status);if(c[k]!=null)c[k]++});return c}
+function nsumm(c){return (c.out?'<span class="pill bad" title="Players whose latest report says out or doubtful.">'+c.out+' out or doubtful</span>':'')+(c.maybe?'<span class="pill warn" title="Players whose latest report says questionable or limited.">'+c.maybe+' questionable</span>':'')+(c.back?'<span class="pill ok" title="Players whose latest report says probable, returning or available.">'+c.back+' back</span>':'')}
+var nStat='all';
+function nchips(id,tot,again){document.getElementById(id).innerHTML=[['all','Everyone'],['out','Out or doubtful'],['maybe','Questionable'],['back','Back']].map(function(c){return '<button type="button" class="chip'+(c[0]===nStat?' on':'')+'" data-f="'+c[0]+'">'+c[1]+' <span class="ct">'+tot[c[0]]+'</span></button>'}).join('');
+  [].forEach.call(document.querySelectorAll('#'+id+' .chip'),function(b){b.onclick=function(){nStat=b.dataset.f;again()}})}
+function renderNews(){var q=$('nw-q').value.toLowerCase(),hide=$('nw-recap').checked,tot={all:0,out:0,maybe:0,back:0};
+  var html=nw.teams.map(function(t){var fs=t.facts.filter(function(f){return(!hide||f.game_ref!=='previous')&&(!q||(t.team+' '+(f.player||'')).toLowerCase().indexOf(q)>=0)}).map(function(f){return{player:f.player,position:f.position,status:f.status,as_of:f.as_of,detail:f.detail,game_ref:f.game_ref,source:f.source_channel,url:f.source_url}});if(!fs.length)return '';
+    var ps=nplayers(fs),c=ncounts(ps);tot.all+=ps.length;tot.out+=c.out;tot.maybe+=c.maybe;tot.back+=c.back;
+    var show=ps.filter(function(p){return nStat==='all'||ncat(p.latest.status)===nStat});if(!show.length)return '';
+    return '<details class="tgroup"'+(q?' open':'')+'><summary>'+esc(t.team)+' <span class="nsum">'+nsumm(c)+'</span> <span class="small">'+ps.length+' player'+(ps.length===1?'':'s')+' · latest '+ago(fs[0].as_of)+'</span>'+(t.team_id?' <button class="linkbtn" onclick="event.preventDefault();openTeam('+t.team_id+')">team page</button>':'')+'</summary>'+show.map(nplayer).join('')+'</details>'}).join('');
+  nchips('nw-chips',tot,renderNews);
+  $('nw-list').innerHTML=html||'<div class="empty">'+(tot.all?'Nobody with that status in this window.':'No facts in this window.')+'</div>';
   $('nw-src').innerHTML=table('<th>Source</th><th class="n">Items</th><th class="n">Facts</th><th class="n">Latest</th>',nw.sources.map(function(s){return '<tr><td>'+esc(s.channel||'unknown')+'</td><td class="n">'+s.items+'</td><td class="n">'+s.facts+'</td><td class="n">'+ago(s.latest)+'</td></tr>'}))}
 $('nw-days').onchange=loadNews;$('nw-recap').onchange=renderNews;$('nw-q').oninput=renderNews;
 

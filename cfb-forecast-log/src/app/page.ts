@@ -80,6 +80,18 @@ svg.mv{width:100%;height:auto;display:block;margin:2px 0 10px;overflow:visible}
 .mv .grid{stroke:var(--line);stroke-width:1}.mv text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}.mv text.lbl{fill:var(--ink);font-size:12px;font-weight:600}
 .mv .col{fill:transparent}.mv .col:hover,.mv .col:focus{fill:var(--soft);outline:none}
 .mv polyline{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.mv circle{stroke:var(--card);stroke-width:2;pointer-events:none}.mv polyline{pointer-events:none}
+.chips{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--soft);border-radius:10px;padding:3px}
+.chip{font:inherit;font-size:13px;border:0;background:none;color:var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}.chip:hover{color:var(--ink)}
+.chip.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+.chip .ct{display:inline-block;min-width:18px;text-align:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;border-radius:999px;padding:0 5px;margin-left:2px;background:var(--line);color:var(--muted)}.chip.on .ct{background:var(--accent);color:#fff}
+.pl{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:4px 18px;padding:11px 2px;border-top:1px solid var(--line)}
+.pl .who{font-weight:650;font-size:14px}.pl .who .small{font-weight:400}.pl .tags{margin-top:3px}.pl .tags .pill:first-child{margin-left:0}
+.pl .what{font-size:14px;min-width:0}.pl .what .small{margin-top:2px}
+details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;color:var(--muted)}
+.old{padding:6px 0 6px 10px;margin-top:6px;border-top:1px dashed var(--line);font-size:13px}.old .pill{margin-left:0}
+.nsum{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.nsum .pill{margin-left:0}
+@media (max-width:600px){.pl{grid-template-columns:1fr}}
+.pill.ok{background:var(--ok);color:#fff}
 @media (max-width:520px){.gtile{padding:8px}.gtile .v{font-size:19px}.hero .tn{font-size:17px}.hero .pts{font-size:26px}.hero{gap:8px}}
 </style></head>
 <body>
@@ -99,10 +111,10 @@ svg.mv{width:100%;height:auto;display:block;margin:2px 0 10px;overflow:visible}
 </section>
 
 <section id="tab-news" hidden>
-  <div class="card"><h2>Injury and availability news</h2><p class="lede">Who is out, doubtful or back, pulled from conference reports, articles and shows. Open a team to read its items, newest first.</p>
+  <div class="card"><h2>Injury and availability news</h2><p class="lede">Who is out, doubtful or back, pulled from conference reports, articles and shows. Each player shows his latest report, with earlier ones behind it. Recaps of games already played are left out.</p>
     <div class="row"><select id="ndays"><option value="2">Last 2 days</option><option value="4" selected>Last 4 days</option><option value="7">Last 7 days</option></select>
       <label><input type="checkbox" id="nsec" checked> SEC only</label><input type="text" id="nq" placeholder="Filter team" style="flex:1;min-width:120px"></div>
-    <div class="row" style="justify-content:space-between"><div class="small">Recaps of games already played are hidden. <span class="pill off">Official</span> = conference availability report.</div><div><button class="linkbtn" id="nopen">Expand all</button><button class="linkbtn" id="nclose">Collapse all</button></div></div>
+    <div class="row" style="justify-content:space-between"><div class="chips" id="nchips" role="group" aria-label="Filter by status"></div><div><button class="linkbtn" id="nopen">Expand all</button><button class="linkbtn" id="nclose">Collapse all</button></div></div>
     <div id="nlist"></div></div>
 </section>
 
@@ -236,16 +248,33 @@ return '<tr><td style="white-space:nowrap">'+esc(x.player||'(group)')+'<div clas
 // news
 function loadNews(){var days=document.getElementById('ndays').value,sec=document.getElementById('nsec').checked?'1':'0';
 get('/api/news?days='+days+'&sec='+sec).then(function(rows){window._news=rows;renderNews()})}
+var SEV={out:0,doubtful:1,questionable:2,limited:3,probable:4,returning:5,available:6};
+function ncat(s){return s==='out'||s==='doubtful'?'out':s==='questionable'||s==='limited'?'maybe':s==='probable'||s==='returning'||s==='available'?'back':'other'}
+function npill(s){var c=s==='out'?'bad':(s==='doubtful'||s==='questionable'||s==='limited')?'warn':(s==='available'||s==='returning'||s==='probable')?'ok':'';return '<span class="pill '+c+'">'+esc(s)+'</span>'}
+// Facts, newest first, become one entry per player: his latest word, with the earlier reports behind it. Worst status first.
+function nplayers(fs){var by={},out=[];fs.forEach(function(f){var k=f.player||'',p=by[k];if(!p){p=by[k]={name:f.player,pos:f.position,latest:f,older:[]};out.push(p)}else p.older.push(f)});
+  return out.sort(function(a,b){var x=SEV[a.latest.status],y=SEV[b.latest.status];x=x==null?9:x;y=y==null?9:y;return x-y||(a.latest.as_of<b.latest.as_of?1:-1)})}
+function nsrc(f){var s=esc(f.source||'');if(f.url&&/^https?:/.test(f.url))s='<a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+(s||'source')+'</a>';return s+(s?' · ':'')+t(f.as_of)}
+function nplayer(p){var f=p.latest;return '<div class="pl"><div class="who">'+esc(p.name||'Team note')+(p.pos&&p.pos!=='unknown'?' <span class="small">'+esc(p.pos)+'</span>':'')+'<div class="tags">'+npill(f.status)+(f.official?'<span class="pill ok">Official</span>':'')+(f.game_ref==='previous'?'<span class="pill">recap</span>':'')+(f.game_ref==='season'?'<span class="pill">season</span>':'')+'</div></div>'+
+  '<div class="what">'+esc(f.detail||'')+'<div class="small">'+nsrc(f)+'</div>'+(p.older.length?'<details class="more"><summary>'+p.older.length+' earlier report'+(p.older.length===1?'':'s')+'</summary>'+p.older.slice(0,30).map(function(o){return '<div class="old">'+npill(o.status)+' '+esc(o.detail||'')+'<div class="small">'+nsrc(o)+'</div></div>'}).join('')+'</details>':'')+'</div></div>'}
+function ncounts(ps){var c={out:0,maybe:0,back:0};ps.forEach(function(p){var k=ncat(p.latest.status);if(c[k]!=null)c[k]++});return c}
+function nsumm(c){return (c.out?'<span class="pill bad" title="Players whose latest report says out or doubtful.">'+c.out+' out or doubtful</span>':'')+(c.maybe?'<span class="pill warn" title="Players whose latest report says questionable or limited.">'+c.maybe+' questionable</span>':'')+(c.back?'<span class="pill ok" title="Players whose latest report says probable, returning or available.">'+c.back+' back</span>':'')}
+var nStat='all';
+function nchips(id,tot,again){document.getElementById(id).innerHTML=[['all','Everyone'],['out','Out or doubtful'],['maybe','Questionable'],['back','Back']].map(function(c){return '<button type="button" class="chip'+(c[0]===nStat?' on':'')+'" data-f="'+c[0]+'">'+c[1]+' <span class="ct">'+tot[c[0]]+'</span></button>'}).join('');
+  [].forEach.call(document.querySelectorAll('#'+id+' .chip'),function(b){b.onclick=function(){nStat=b.dataset.f;again()}})}
 function renderNews(){var q=document.getElementById('nq').value.toLowerCase(),rows=(window._news||[]).filter(function(x){return!q||x.team.toLowerCase().indexOf(q)>=0});
 var by={};rows.forEach(function(x){(by[x.team]=by[x.team]||[]).push(x)});
-var teams=Object.keys(by).sort();
+var teams=Object.keys(by).sort(),tot={all:0,out:0,maybe:0,back:0},shownTeams=0;
+var groups=teams.map(function(team){var ps=nplayers(by[team]),c=ncounts(ps);tot.all+=ps.length;tot.out+=c.out;tot.maybe+=c.maybe;tot.back+=c.back;return{team:team,ps:ps,c:c}});
 var auto=q&&teams.length<=3;
-document.getElementById('nlist').innerHTML=teams.length?teams.map(function(team){var f=by[team],o=f.filter(function(x){return x.status==='out'||x.status==='doubtful'}).length,off=f.some(function(x){return x.official});
-return '<details class="tgroup" data-team="'+esc(team)+'"'+(auto||openTeams[team]?' open':'')+'><summary>'+esc(team)+' <span class="small">'+f.length+' item'+(f.length===1?'':'s')+(o?' · '+o+' out or doubtful':'')+'</span>'+(off?'<span class="pill off">Official</span>':'')+'</summary><div class="scroll"><table>'+f.slice(0,30).map(factRow).join('')+'</table></div></details>'}).join(''):'<div class="empty">No news in this window.</div>';
-document.querySelectorAll('#nlist details').forEach(function(d){d.addEventListener('toggle',function(){if(d.open)openTeams[d.dataset.team]=1;else delete openTeams[d.dataset.team];saveOpen()})})}
+var html=groups.map(function(g){var show=g.ps.filter(function(p){return nStat==='all'||ncat(p.latest.status)===nStat});if(!show.length)return '';shownTeams++;
+return '<details class="tgroup" data-team="'+esc(g.team)+'"'+(auto||openTeams[g.team]?' open':'')+'><summary>'+esc(g.team)+' <span class="nsum">'+nsumm(g.c)+'</span><span class="small">'+g.ps.length+' player'+(g.ps.length===1?'':'s')+' · latest '+ago(by[g.team][0].as_of)+'</span></summary>'+show.map(nplayer).join('')+'</details>'}).join('');
+nchips('nchips',tot,renderNews);
+document.getElementById('nlist').innerHTML=html||'<div class="empty">'+(teams.length?'Nobody with that status in this window.':'No news in this window.')+'</div>';
+document.querySelectorAll('#nlist details.tgroup').forEach(function(d){d.addEventListener('toggle',function(){if(d.open)openTeams[d.dataset.team]=1;else delete openTeams[d.dataset.team];saveOpen()})})}
 var openTeams={};try{openTeams=JSON.parse(localStorage.getItem('desk-news-open')||'{}')||{}}catch(e){}
 function saveOpen(){try{localStorage.setItem('desk-news-open',JSON.stringify(openTeams))}catch(e){}}
-function setAll(open){document.querySelectorAll('#nlist details').forEach(function(d){d.open=open})}
+function setAll(open){document.querySelectorAll('#nlist details.tgroup').forEach(function(d){d.open=open})}
 document.getElementById('nopen').addEventListener('click',function(){setAll(true)});document.getElementById('nclose').addEventListener('click',function(){setAll(false)});
 document.getElementById('ndays').addEventListener('change',loadNews);document.getElementById('nsec').addEventListener('change',loadNews);document.getElementById('nq').addEventListener('input',renderNews);
 
