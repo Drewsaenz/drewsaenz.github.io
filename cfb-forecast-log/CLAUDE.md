@@ -69,6 +69,17 @@ trading permission. Do not add order placement, even behind a flag.
 - Map each market to a CFBD `game_id` using team names + kickoff date. Fail
   the job on unmapped markets rather than guessing.
 
+### Polymarket (public market data, read-only; added 2026-12-12, Drew)
+- A second market price on every forecast row: `poly_bid`, `poly_ask` (cents), `poly_mid` (only when the two sides are
+  within 10 cents), `poly_slug`. Reader and matching rules live in `../cbb-forecast-log/src/polymarket.ts` (public Gamma
+  API, GET only, no key; see that project's CLAUDE.md). No order or sign-in code, and the trading code in
+  `~/Projects/kalshi` is not used.
+- A failed fetch or an unmatched event is a warning and the columns stay NULL: Polymarket never fails a snapshot.
+- The report's Brier table has a Polymarket column, the feed's `forecasts.json` carries the three price columns and
+  `results.json` a `polymarket` Brier, and the Games tab shows a Polymarket column once a game has one.
+- First check (2026-12-12, on a copy): 24 open events, all 24 matched; 40 of 82 markets had a tight quote, on average
+  0.5 points from Kalshi. Backup before the column change: `data/forecasts.backup-2026-12-12.db`.
+
 ## Schema (`db/schema.sql`)
 
 ```sql

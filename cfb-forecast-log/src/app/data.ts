@@ -51,6 +51,8 @@ export interface SnapshotRow {
   model_version: string;
   home_prob: number;
   kalshi: number | null;
+  /** Polymarket mid (from 2026-12-12). */
+  poly: number | null;
   vegas: number | null;
   /** Home-perspective Vegas spread (negative = home favored). */
   vegas_spread: number | null;
@@ -90,7 +92,7 @@ export function gameDetail(db: Db, gameId: number): GameDetail | null {
   const game: GameSummary = { ...g, completed: g.completed === 1, sec: SEC_TEAMS.has(g.home) || SEC_TEAMS.has(g.away) };
   const snapshots = db
     .prepare(
-      `SELECT f.snapshot_kind, f.snapshot_utc, f.model_version, f.my_prob AS home_prob, f.market_mid AS kalshi, f.vegas_prob AS vegas, f.vegas_spread, f.outcome
+      `SELECT f.snapshot_kind, f.snapshot_utc, f.model_version, f.my_prob AS home_prob, f.market_mid AS kalshi, f.poly_mid AS poly, f.vegas_prob AS vegas, f.vegas_spread, f.outcome
          FROM forecasts f JOIN markets m ON m.ticker = f.ticker
         WHERE f.game_id = ? AND m.yes_team = ?
         ORDER BY f.snapshot_utc, f.model_version`,

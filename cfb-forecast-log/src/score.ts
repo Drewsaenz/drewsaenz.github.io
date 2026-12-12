@@ -11,6 +11,8 @@ export interface ScoreRow {
   model_version: string;
   my_prob: number;
   market_mid: number | null;
+  /** Polymarket mid for the same team (logged from 2026-12-12; absent or NULL before). */
+  poly_mid?: number | null;
   vegas_prob: number | null;
   yes_bid: number | null;
   yes_ask: number | null;
@@ -44,6 +46,7 @@ export interface AccuracyComparison {
   mine: Accuracy;
   market: Accuracy;
   vegas: Accuracy;
+  poly: Accuracy;
 }
 
 /** Brier/log loss for my_prob, market_mid and vegas_prob side by side (each over the rows where it exists). */
@@ -52,6 +55,7 @@ export function compareAccuracy(rows: ScoreRow[]): AccuracyComparison {
     mine: accuracy(rows.map((r) => ({ p: r.my_prob, y: r.outcome }))),
     market: accuracy(rows.filter((r) => r.market_mid !== null).map((r) => ({ p: r.market_mid!, y: r.outcome }))),
     vegas: accuracy(rows.filter((r) => r.vegas_prob !== null).map((r) => ({ p: r.vegas_prob!, y: r.outcome }))),
+    poly: accuracy(rows.filter((r) => r.poly_mid !== null && r.poly_mid !== undefined).map((r) => ({ p: r.poly_mid!, y: r.outcome }))),
   };
 }
 

@@ -106,3 +106,24 @@ test('resolve grades, voids moved and cancelled games, and the trigger keeps row
   assert.equal(s[0].n, 1);
   assert.ok(Math.abs(s[0].model_brier - 0.09) < 1e-9);
 });
+
+test('Polymarket: events map to stored games by both teams and date; prices flip for the second team; wide markets get no mid', async () => {
+  const { mapPolyEvents, parseEvent, polyPrice, polyTeam } = await import('../src/polymarket');
+  const schools = ['North Carolina', 'Georgetown', 'Miami', 'Miami (OH)', 'Seattle U', 'Michigan', 'Michigan State'];
+  const res = (s: string) => resolveTeam(s, schools, { Seattle: 'Seattle U' });
+  assert.equal(polyTeam('North Carolina Tar Heels', res), 'North Carolina');
+  assert.equal(polyTeam('Michigan State Spartans', res), 'Michigan State');
+  assert.equal(polyTeam('Seattle Redhawks', res), 'Seattle U');
+  assert.equal(polyTeam('Puget Sound Loggers', res), null);
+  const ev = (slug: string, a: string, b: string, bid: number | null, ask: number | null) =>
+    parseEvent({ slug, startTime: '2026-12-12T17:00:00Z', markets: [{ sportsMarketType: 'spreads', outcomes: '["x","y"]' }, { sportsMarketType: 'moneyline', outcomes: JSON.stringify([a, b]), bestBid: bid, bestAsk: ask, volumeNum: 10 }] })!;
+  const games = [{ game_id: 1, start_utc: '2026-12-12T17:00:00Z', home_team: 'Georgetown', away_team: 'North Carolina' }, { game_id: 2, start_utc: '2026-12-20T17:00:00Z', home_team: 'Miami', away_team: 'Michigan' }];
+  const { quotes, unmatched } = mapPolyEvents([ev('a', 'North Carolina Tar Heels', 'Georgetown Hoyas', 0.44, 0.45), ev('b', 'Michigan Wolverines', 'Miami Hurricanes', 0.5, 0.52), ev('c', 'Puget Sound Loggers', 'Seattle Redhawks', 0.1, 0.5)], games, res);
+  assert.deepEqual([...quotes.keys()], [1]); // game 2 is eight days from its event; Puget Sound is no D-I team
+  assert.deepEqual(unmatched, ['b', 'c']);
+  assert.deepEqual(polyPrice(quotes.get(1), 'North Carolina'), { poly_bid: 44, poly_ask: 45, poly_mid: 0.445, poly_slug: 'a' });
+  assert.deepEqual(polyPrice(quotes.get(1), 'Georgetown'), { poly_bid: 55, poly_ask: 56, poly_mid: 0.555, poly_slug: 'a' });
+  assert.equal(polyPrice({ slug: 'w', first_team: 'A', bid: 0.1, ask: 0.5, volume: null }, 'A').poly_mid, null);
+  assert.equal(polyPrice(undefined, 'A').poly_mid, null);
+  assert.equal(parseEvent({ slug: 'x', startTime: '2026-12-12T17:00:00Z', markets: [] }), null);
+});

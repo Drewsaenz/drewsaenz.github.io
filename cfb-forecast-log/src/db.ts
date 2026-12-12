@@ -12,6 +12,9 @@ export function openDb(file?: string): Db {
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // Polymarket columns (2026-12-12) are added before the schema runs, because its append-only trigger names them.
+  const fcCols = new Set((db.prepare('PRAGMA table_info(forecasts)').all() as { name: string }[]).map((c) => c.name));
+  if (fcCols.size > 0) for (const [name, type] of [['poly_bid', 'REAL'], ['poly_ask', 'REAL'], ['poly_mid', 'REAL'], ['poly_slug', 'TEXT']]) if (!fcCols.has(name)) db.exec(`ALTER TABLE forecasts ADD COLUMN ${name} ${type}`);
   db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
   // Columns added after the table existed: CREATE TABLE IF NOT EXISTS does not add them.
   const factCols = new Set((db.prepare('PRAGMA table_info(news_facts)').all() as { name: string }[]).map((c) => c.name));

@@ -60,10 +60,10 @@ export function buildReport(allRows: ScoreRow[], cfg = loadScoringConfig(), now 
     const byKind = groupBy(modelRows, (r) => r.snapshot_kind);
 
     // 1. Accuracy
-    out.push('### Brier / log loss', '', '| snapshot | N | my Brier | market Brier | vegas Brier | my logloss | market logloss | vegas logloss |', '|---|---:|---:|---:|---:|---:|---:|---:|');
+    out.push('### Brier / log loss', '', '| snapshot | N | my Brier | market Brier | vegas Brier | Polymarket Brier (N) | my logloss | market logloss | vegas logloss |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
     for (const [kind, kr] of byKind) {
       const a = compareAccuracy(kr);
-      out.push(`| ${kind} | ${a.mine.n} | ${f(a.mine.brier)} | ${f(a.market.brier)} | ${f(a.vegas.brier)} | ${f(a.mine.logLoss)} | ${f(a.market.logLoss)} | ${f(a.vegas.logLoss)} |`);
+      out.push(`| ${kind} | ${a.mine.n} | ${f(a.mine.brier)} | ${f(a.market.brier)} | ${f(a.vegas.brier)} | ${a.poly.n ? `${f(a.poly.brier)} (${a.poly.n})` : 'n/a'} | ${f(a.mine.logLoss)} | ${f(a.market.logLoss)} | ${f(a.vegas.logLoss)} |`);
     }
     out.push('');
 
@@ -204,7 +204,7 @@ if (require.main === module) {
     const db = openDb();
     const rows = db
       .prepare(
-        `SELECT f.game_id, f.ticker, f.snapshot_kind, f.model_version, f.my_prob, f.market_mid, f.vegas_prob, f.yes_bid, f.yes_ask, f.outcome,
+        `SELECT f.game_id, f.ticker, f.snapshot_kind, f.model_version, f.my_prob, f.market_mid, f.poly_mid, f.vegas_prob, f.yes_bid, f.yes_ask, f.outcome,
                 g.home_team, g.away_team, g.kickoff_utc
            FROM forecasts f JOIN games g ON g.game_id = f.game_id
           WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual'`,

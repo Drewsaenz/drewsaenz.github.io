@@ -11,7 +11,8 @@
  */
 import type { Db } from './db';
 import { type Cbbd } from './cbbd';
-import { listOpenMarkets, loadAliases, mapMarkets, cents, type Mapped } from './kalshi';
+import { listOpenMarkets, loadAliases, mapMarkets, resolveTeam, cents, type Mapped } from './kalshi';
+import { POLY_SERIES, listPolyEvents, mapPolyEvents, polyPrice, type PolyQuote } from './polymarket';
 import { NetRatings, ratingDateFor, spreadFor } from './model/data';
 import { brier, logLoss } from './model/math';
 import { homeIndicator, loadModel, predictAnchor, predictV1, vegasProb, type Model } from './model/v1';
@@ -94,6 +95,18 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
   const teams = new Set(db.prepare('SELECT school FROM teams').pluck().all() as string[]);
   const mapped = mapMarkets(markets, [...games.values()], teams, loadAliases(), opts.warn);
 
+  // Polymarket: a second market price. Never a reason to lose the snapshot.
+  let poly = new Map<number, PolyQuote>();
+  try {
+    const events = await listPolyEvents(POLY_SERIES.cbb, new Date(now.getTime() - 12 * 3_600_000).toISOString(), new Date(now.getTime() + 4 * 86_400_000).toISOString(), opts.fetchImpl);
+    const aliases = loadAliases();
+    const mp = mapPolyEvents(events, [...games.values()], (s) => resolveTeam(s, teams, aliases));
+    poly = mp.quotes;
+    opts.log(`Polymarket: ${events.length} events, ${poly.size} matched to games${mp.unmatched.length ? `, ${mp.unmatched.length} not matched` : ''}`);
+  } catch (e) {
+    opts.warn(`Polymarket prices unavailable (${(e as Error).message}); poly columns left empty`);
+  }
+
   const wanted = selectFor(kind, mapped, games, now);
   const taken = rowKind === 'manual' ? new Set<number>() : gamesWithKind(db, rowKind);
   const selected = wanted.filter((m) => !taken.has(m.game.game_id));
@@ -123,10 +136,10 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
     const bid = cents(m.market.yes_bid_dollars);
     const ask = cents(m.market.yes_ask_dollars);
     const quoted = bid !== null && ask !== null && ask > 0;
-    const base = { game_id: g.game_id, ticker: m.market.ticker, snapshot_kind: rowKind, snapshot_utc, yes_bid: bid, yes_ask: ask, market_mid: quoted ? (bid! + ask!) / 200 : null, vegas_spread: spread, vegas_prob: pv };
+    const base = { game_id: g.game_id, ticker: m.market.ticker, snapshot_kind: rowKind, snapshot_utc, yes_bid: bid, yes_ask: ask, market_mid: quoted ? (bid! + ask!) / 200 : null, vegas_spread: spread, vegas_prob: pv, ...polyPrice(poly.get(g.game_id), m.yes_team) };
     rows.push({ ...base, model_version: model.model_version, my_prob: pred.prob });
     rows.push({ ...base, model_version: model.anchor_version, my_prob: predictAnchor(model, pred.prob, pv) });
-    opts.log(`${m.market.ticker}: ${m.yes_team} v1=${pred.prob.toFixed(3)} (elo ${pred.elo?.toFixed(3) ?? '-'}, net ${pred.net?.toFixed(3) ?? '-'}) v2=${(rows[rows.length - 1].my_prob as number).toFixed(3)} mkt=${base.market_mid?.toFixed(3) ?? 'n/a'} vegas=${pv?.toFixed(3) ?? 'n/a'}`);
+    opts.log(`${m.market.ticker}: ${m.yes_team} v1=${pred.prob.toFixed(3)} (elo ${pred.elo?.toFixed(3) ?? '-'}, net ${pred.net?.toFixed(3) ?? '-'}) v2=${(rows[rows.length - 1].my_prob as number).toFixed(3)} mkt=${base.market_mid?.toFixed(3) ?? 'n/a'} poly=${base.poly_mid?.toFixed(3) ?? 'n/a'} vegas=${pv?.toFixed(3) ?? 'n/a'}`);
   }
   if (staleTeams > 0) {
     const msg = `${staleTeams} market(s) priced on net ratings older than ${rdate}: today's ratings are not posted yet`;
@@ -137,8 +150,8 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
   if (rows.length > 0 && quotedRows * 2 < rows.length) throw new Error(`only ${quotedRows} of ${rows.length} rows have a Kalshi bid/ask; refusing to write a snapshot without market prices`);
 
   const insert = db.prepare(`INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO forecasts
-    (game_id, ticker, snapshot_kind, snapshot_utc, model_version, my_prob, yes_bid, yes_ask, market_mid, vegas_spread, vegas_prob)
-    VALUES (@game_id, @ticker, @snapshot_kind, @snapshot_utc, @model_version, @my_prob, @yes_bid, @yes_ask, @market_mid, @vegas_spread, @vegas_prob)`);
+    (game_id, ticker, snapshot_kind, snapshot_utc, model_version, my_prob, yes_bid, yes_ask, market_mid, vegas_spread, vegas_prob, poly_bid, poly_ask, poly_mid, poly_slug)
+    VALUES (@game_id, @ticker, @snapshot_kind, @snapshot_utc, @model_version, @my_prob, @yes_bid, @yes_ask, @market_mid, @vegas_spread, @vegas_prob, @poly_bid, @poly_ask, @poly_mid, @poly_slug)`);
   const upMarket = db.prepare(`INSERT INTO markets (ticker, game_id, yes_team, close_utc) VALUES (?, ?, ?, ?)
     ON CONFLICT(ticker) DO UPDATE SET game_id = excluded.game_id, yes_team = excluded.yes_team, close_utc = excluded.close_utc`);
   let inserted = 0;
@@ -187,22 +200,25 @@ export interface ScoreRow {
   vegas_brier: number | null;
   model_ll: number;
   n_vegas: number;
+  poly_brier: number | null;
+  n_poly: number;
 }
 
 /** Brier and log loss per kind and model, one market per game (the alphabetically first ticker), voids left out. */
 export function scores(db: Db, since = '0000'): ScoreRow[] {
   const rows = db
-    .prepare(`SELECT f.snapshot_kind kind, f.model_version model, f.game_id, f.ticker, f.my_prob p, f.market_mid k, f.vegas_prob v, f.outcome y
+    .prepare(`SELECT f.snapshot_kind kind, f.model_version model, f.game_id, f.ticker, f.my_prob p, f.market_mid k, f.vegas_prob v, f.poly_mid pm, f.outcome y
       FROM forecasts f WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual' AND f.snapshot_utc >= ?
         AND f.id NOT IN (SELECT forecast_id FROM forecast_voids)
         AND f.ticker = (SELECT MIN(x.ticker) FROM forecasts x WHERE x.game_id = f.game_id)`)
-    .all(since) as { kind: string; model: string; p: number; k: number | null; v: number | null; y: number }[];
+    .all(since) as { kind: string; model: string; p: number; k: number | null; v: number | null; pm: number | null; y: number }[];
   const groups = new Map<string, typeof rows>();
   for (const r of rows) groups.set(`${r.kind}|${r.model}`, [...(groups.get(`${r.kind}|${r.model}`) ?? []), r]);
   return [...groups].map(([key, rs]) => {
     const [kind, model] = key.split('|');
     const withK = rs.filter((r) => r.k !== null);
     const withV = rs.filter((r) => r.v !== null);
+    const withP = rs.filter((r) => r.pm !== null);
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
     return {
       kind,
@@ -213,6 +229,8 @@ export function scores(db: Db, since = '0000'): ScoreRow[] {
       vegas_brier: avg(withV.map((r) => brier(r.v!, r.y))),
       model_ll: avg(rs.map((r) => logLoss(r.p, r.y)))!,
       n_vegas: withV.length,
+      poly_brier: avg(withP.map((r) => brier(r.pm!, r.y))),
+      n_poly: withP.length,
     };
   });
 }

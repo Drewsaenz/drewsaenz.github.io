@@ -9,7 +9,9 @@
  * Everything is validated first; rows are written in one transaction.
  * Idempotent via the partial UNIQUE index on (game_id, ticker, kind, model).
  */
+import { POLY_SERIES, listPolyEvents, mapPolyEvents, polyPrice, type PolyQuote } from '../../../cbb-forecast-log/src/polymarket';
 import { loadAliases, loadCfbdConfig, loadModelConfig } from '../config';
+import { resolveTeam } from '../teams';
 import { gamesWithKind, keepOrientation, openDb, loadRatings, ratingsFetchedAt, upsertGames, upsertMarkets } from '../db';
 import { SNAPSHOT_WINDOWS, inWindow, isScheduledKind, localStamp, ratingsAge } from '../schedule';
 import { log, runJob } from '../log';
@@ -390,10 +392,27 @@ runJob(`snapshot:${rowKind}`, async () => {
     throw new Error(`only ${quoted} of ${rows.length} markets have a Kalshi bid/ask; refusing to write a snapshot without market prices`);
   }
 
+  // Polymarket: a second market price on every row of the game (2026-12-12). Never a reason to lose the snapshot.
+  let poly = new Map<number, PolyQuote>();
+  try {
+    const events = await listPolyEvents(POLY_SERIES.cfb, new Date(now.getTime() - 12 * 3_600_000).toISOString(), new Date(now.getTime() + 21 * 86_400_000).toISOString());
+    const known = new Set(games.flatMap((g) => [g.home_team, g.away_team]));
+    const mp = mapPolyEvents(events, games.map((g) => ({ game_id: g.game_id, start_utc: g.kickoff_utc, home_team: g.home_team, away_team: g.away_team })), (s) => {
+      const t = resolveTeam(s, aliases.kalshi);
+      return known.has(t) ? t : null;
+    });
+    poly = mp.quotes;
+    log.info(`Polymarket: ${events.length} events, ${poly.size} matched to games${mp.unmatched.length ? `, ${mp.unmatched.length} not matched` : ''}`);
+  } catch (e) {
+    log.warn(`Polymarket prices unavailable (${(e as Error).message}); poly columns left empty`);
+  }
+  const yesTeamOf = new Map(selected.map((m) => [m.ticker, m.yes_team]));
+  const polyRows = rows.map((r) => ({ ...r, ...polyPrice(poly.get(r.game_id), yesTeamOf.get(r.ticker ?? '') ?? '') }));
+
   const insert = db.prepare(`
     INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO forecasts
-      (game_id, ticker, snapshot_kind, snapshot_utc, model_version, my_prob, yes_bid, yes_ask, market_mid, vegas_spread, vegas_prob)
-    VALUES (@game_id, @ticker, @snapshot_kind, @snapshot_utc, @model_version, @my_prob, @yes_bid, @yes_ask, @market_mid, @vegas_spread, @vegas_prob)`);
+      (game_id, ticker, snapshot_kind, snapshot_utc, model_version, my_prob, yes_bid, yes_ask, market_mid, vegas_spread, vegas_prob, poly_bid, poly_ask, poly_mid, poly_slug)
+    VALUES (@game_id, @ticker, @snapshot_kind, @snapshot_utc, @model_version, @my_prob, @yes_bid, @yes_ask, @market_mid, @vegas_spread, @vegas_prob, @poly_bid, @poly_ask, @poly_mid, @poly_slug)`);
 
   const insertSpread = db.prepare(`
     INSERT ${rowKind === 'manual' ? '' : 'OR IGNORE'} INTO spread_forecasts
@@ -406,7 +425,7 @@ runJob(`snapshot:${rowKind}`, async () => {
     upsertGames(db, games);
     upsertMarkets(db, selected.map((m) => ({ ticker: m.ticker, game_id: m.game.game_id, yes_team: m.yes_team, close_utc: m.close_utc })));
     saveStarters(db, season, starters.values()); // who starts, for the board's QB flags
-    for (const r of rows) inserted += insert.run(r).changes;
+    for (const r of polyRows) inserted += insert.run(r).changes;
     for (const r of spreadRows) spreadInserted += insertSpread.run(r).changes;
   })();
   if (m1) log.info(`spread forecasts: ${spreadInserted} inserted, ${spreadRows.length - spreadInserted} already present`);

@@ -30,7 +30,7 @@ export function board(db: ReadDb, date?: string, now = new Date()): Row {
     .prepare(`SELECT g.game_id, g.start_utc, g.status, g.neutral_site, g.home_team, g.away_team, g.home_team_id, g.away_team_id, g.home_points, g.away_points
       FROM games g WHERE g.start_utc >= ? AND g.start_utc < ? AND g.game_id IN (SELECT game_id FROM forecasts) ORDER BY g.start_utc, g.home_team`)
     .all(`${addDays(day, -1)}T00:00:00Z`, `${addDays(day, 2)}T00:00:00Z`) as Row[]).filter((g) => centralDate(g.start_utc) === day);
-  const rowsFor = db.prepare(`SELECT f.snapshot_kind kind, f.snapshot_utc at, f.model_version model, f.my_prob p, f.market_mid k, f.vegas_prob v, f.vegas_spread spread, f.outcome y,
+  const rowsFor = db.prepare(`SELECT f.snapshot_kind kind, f.snapshot_utc at, f.model_version model, f.my_prob p, f.market_mid k, f.poly_mid pm, f.vegas_prob v, f.vegas_spread spread, f.outcome y,
       (SELECT 1 FROM forecast_voids x WHERE x.forecast_id = f.id) voided
     FROM forecasts f JOIN markets m ON m.ticker = f.ticker WHERE f.game_id = ? AND m.yes_team = ? ORDER BY f.snapshot_utc`);
   const since = new Date(Date.parse(`${day}T12:00:00Z`) - 5 * 86_400_000).toISOString();
@@ -47,7 +47,7 @@ export function board(db: ReadDb, date?: string, now = new Date()): Row {
     return {
       id: g.game_id, start: g.start_utc, status: g.status, neutral: !!g.neutral_site, home: g.home_team, away: g.away_team,
       home_points: g.home_points, away_points: g.away_points, kind, at: m?.at ?? r?.at ?? null, voided: !!(m?.voided ?? r?.voided),
-      model: m?.p ?? null, ratings: r?.p ?? null, kalshi: (m ?? r)?.k ?? null, vegas: (m ?? r)?.v ?? null, spread: (m ?? r)?.spread ?? null,
+      model: m?.p ?? null, ratings: r?.p ?? null, kalshi: (m ?? r)?.k ?? null, poly: (m ?? r)?.pm ?? null, vegas: (m ?? r)?.v ?? null, spread: (m ?? r)?.spread ?? null,
       home_news: flag(g.home_team_id), away_news: flag(g.away_team_id),
     };
   });
@@ -93,7 +93,7 @@ export function game(db: ReadDb, id: number): Row | null {
   const g = db.prepare(`SELECT game_id, season, start_utc, status, neutral_site, tournament, home_team, away_team, home_team_id, away_team_id, home_points, away_points, home_elo_start, away_elo_start FROM games WHERE game_id = ?`).get(id) as Row | undefined;
   if (!g) return null;
   const snaps = db
-    .prepare(`SELECT f.snapshot_kind kind, f.snapshot_utc at, f.model_version model, f.my_prob p, f.yes_bid bid, f.yes_ask ask, f.market_mid k, f.vegas_prob v, f.vegas_spread spread, f.outcome y,
+    .prepare(`SELECT f.snapshot_kind kind, f.snapshot_utc at, f.model_version model, f.my_prob p, f.yes_bid bid, f.yes_ask ask, f.market_mid k, f.poly_bid pbid, f.poly_ask pask, f.poly_mid pm, f.poly_slug pslug, f.vegas_prob v, f.vegas_spread spread, f.outcome y,
         (SELECT reason FROM forecast_voids x WHERE x.forecast_id = f.id) void_reason
       FROM forecasts f JOIN markets m ON m.ticker = f.ticker WHERE f.game_id = ? AND m.yes_team = ? ORDER BY f.snapshot_utc, f.model_version`)
     .all(id, g.home_team) as Row[];
@@ -127,7 +127,7 @@ export function news(db: ReadDb, days = 3, now = new Date()): Row {
 
 export function results(db: ReadDb): Row {
   const rows = db
-    .prepare(`SELECT f.snapshot_kind kind, f.model_version model, f.game_id, f.my_prob p, f.market_mid k, f.vegas_prob v, f.outcome y, g.start_utc, g.home_team, g.away_team, g.home_points, g.away_points, m.yes_team
+    .prepare(`SELECT f.snapshot_kind kind, f.model_version model, f.game_id, f.my_prob p, f.market_mid k, f.poly_mid pm, f.vegas_prob v, f.outcome y, g.start_utc, g.home_team, g.away_team, g.home_points, g.away_points, m.yes_team
       FROM forecasts f JOIN games g ON g.game_id = f.game_id JOIN markets m ON m.ticker = f.ticker
       WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual' AND f.id NOT IN (SELECT forecast_id FROM forecast_voids)
         AND f.ticker = (SELECT MIN(x.ticker) FROM forecasts x WHERE x.game_id = f.game_id)`)
@@ -135,7 +135,8 @@ export function results(db: ReadDb): Row {
   const score = (rs: Row[]) => {
     const k = rs.filter((r) => r.k !== null);
     const v = rs.filter((r) => r.v !== null);
-    return { n: rs.length, mb: avg(rs.map((r) => brier(r.p, r.y))), kb: avg(k.map((r) => brier(r.k, r.y))), n_vegas: v.length, vb: avg(v.map((r) => brier(r.v, r.y))), mb_lined: avg(v.map((r) => brier(r.p, r.y))) };
+    const pm = rs.filter((r) => r.pm !== null);
+    return { n_poly: pm.length, pb: avg(pm.map((r) => brier(r.pm, r.y))), n: rs.length, mb: avg(rs.map((r) => brier(r.p, r.y))), kb: avg(k.map((r) => brier(r.k, r.y))), n_vegas: v.length, vb: avg(v.map((r) => brier(r.v, r.y))), mb_lined: avg(v.map((r) => brier(r.p, r.y))) };
   };
   const group = (key: (r: Row) => string) => {
     const m = new Map<string, Row[]>();

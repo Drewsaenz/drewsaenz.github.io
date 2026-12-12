@@ -12,6 +12,10 @@ export function openDb(file?: string): Db {
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
+  // Columns added after the table existed (CREATE TABLE IF NOT EXISTS does not add them). Before the schema runs,
+  // because its append-only trigger names them.
+  const cols = new Set((db.prepare('PRAGMA table_info(forecasts)').all() as { name: string }[]).map((c) => c.name));
+  if (cols.size > 0) for (const [name, type] of [['poly_bid', 'REAL'], ['poly_ask', 'REAL'], ['poly_mid', 'REAL'], ['poly_slug', 'TEXT']]) if (!cols.has(name)) db.exec(`ALTER TABLE forecasts ADD COLUMN ${name} ${type}`);
   db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
   return db;
 }

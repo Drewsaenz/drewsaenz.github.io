@@ -75,9 +75,9 @@ runJob(cmd === 'snapshot' ? `cbb:snapshot:${rowKind}` : `cbb:${cmd}`, async () =
       '',
       'One market per game, graded rows only, voids and manual rows left out. Lower Brier is better.',
       '',
-      '| Snapshot | Model | Games | Model Brier | Kalshi Brier | Vegas Brier (games) | Model log loss |',
-      '|---|---|---:|---:|---:|---:|---:|',
-      ...rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.model.localeCompare(b.model)).map((r) => `| ${r.kind} | ${r.model} | ${r.n} | ${f(r.model_brier)} | ${f(r.kalshi_brier)} | ${f(r.vegas_brier)} (${r.n_vegas}) | ${f(r.model_ll)} |`),
+      '| Snapshot | Model | Games | Model Brier | Kalshi Brier | Polymarket Brier (games) | Vegas Brier (games) | Model log loss |',
+      '|---|---|---:|---:|---:|---:|---:|---:|',
+      ...rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.model.localeCompare(b.model)).map((r) => `| ${r.kind} | ${r.model} | ${r.n} | ${f(r.model_brier)} | ${f(r.kalshi_brier)} | ${f(r.poly_brier)} (${r.n_poly}) | ${f(r.vegas_brier)} (${r.n_vegas}) | ${f(r.model_ll)} |`),
     ];
     if (rows.length === 0) lines.push('', 'Nothing graded yet.');
     const out = path.join(path.dirname(DATA_DIR), 'reports', `cbb-${new Date().toISOString().slice(0, 10)}.md`);

@@ -203,7 +203,11 @@ CREATE TABLE IF NOT EXISTS forecasts (
   vegas_spread    REAL,               -- home-perspective spread at the snapshot (negative = home favored)
   vegas_prob      REAL,               -- spread -> P(yes_team wins)
   outcome         INTEGER,            -- 1 yes_team won, 0 lost, NULL pending
-  resolved_at     TEXT
+  resolved_at     TEXT,
+  poly_bid        REAL,               -- Polymarket best bid for yes_team, cents (2026-12-12; NULL before, or no matching market)
+  poly_ask        REAL,               -- cents
+  poly_mid        REAL,               -- (bid+ask)/200 when both sides are quoted within 10 cents, else NULL
+  poly_slug       TEXT                -- Polymarket event slug
 );
 CREATE INDEX IF NOT EXISTS idx_forecasts_game ON forecasts(game_id, snapshot_kind);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_forecasts_snapshot
@@ -214,7 +218,8 @@ CREATE TRIGGER IF NOT EXISTS trg_forecasts_no_delete
 BEGIN
   SELECT RAISE(ABORT, 'forecasts is append-only: deletes are not allowed');
 END;
-CREATE TRIGGER IF NOT EXISTS trg_forecasts_resolve_only
+DROP TRIGGER IF EXISTS trg_forecasts_resolve_only;
+CREATE TRIGGER IF NOT EXISTS trg_forecasts_resolve_only2
   BEFORE UPDATE ON forecasts
   WHEN OLD.outcome IS NOT NULL
     OR NEW.game_id       IS NOT OLD.game_id
@@ -228,6 +233,10 @@ CREATE TRIGGER IF NOT EXISTS trg_forecasts_resolve_only
     OR NEW.market_mid    IS NOT OLD.market_mid
     OR NEW.vegas_spread  IS NOT OLD.vegas_spread
     OR NEW.vegas_prob    IS NOT OLD.vegas_prob
+    OR NEW.poly_bid      IS NOT OLD.poly_bid
+    OR NEW.poly_ask      IS NOT OLD.poly_ask
+    OR NEW.poly_mid      IS NOT OLD.poly_mid
+    OR NEW.poly_slug     IS NOT OLD.poly_slug
 BEGIN
   SELECT RAISE(ABORT, 'forecasts is append-only: only outcome/resolved_at may be filled, once');
 END;

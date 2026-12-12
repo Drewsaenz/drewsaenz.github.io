@@ -26,7 +26,7 @@ function table(rows: Record<string, unknown>[], columns: string[]): Table {
 }
 
 const GAME_COLS = ['game_id', 'season', 'week', 'kickoff_utc', 'home_team', 'away_team', 'neutral_site', 'home_points', 'away_points', 'completed'];
-const FORECAST_COLS = ['id', 'game_id', 'ticker', 'yes_team', 'snapshot_kind', 'snapshot_utc', 'model_version', 'my_prob', 'yes_bid', 'yes_ask', 'market_mid', 'vegas_spread', 'vegas_prob', 'outcome', 'resolved_at', 'void_reason'];
+const FORECAST_COLS = ['id', 'game_id', 'ticker', 'yes_team', 'snapshot_kind', 'snapshot_utc', 'model_version', 'my_prob', 'yes_bid', 'yes_ask', 'market_mid', 'poly_bid', 'poly_ask', 'poly_mid', 'vegas_spread', 'vegas_prob', 'outcome', 'resolved_at', 'void_reason'];
 const SPREAD_COLS = ['id', 'game_id', 'snapshot_kind', 'snapshot_utc', 'model_version', 'home_margin', 'vegas_spread', 'ratings_margin', 'injury_term'];
 const FACT_COLS = ['id', 'as_of', 'team', 'player', 'position', 'status', 'scope', 'game_ref', 'role', 'confidence', 'official', 'source', 'source_title', 'detail'];
 
@@ -46,7 +46,7 @@ export function feedForecasts(db: Db): Table {
   const rows = db
     .prepare(
       `SELECT f.id, f.game_id, f.ticker, m.yes_team, f.snapshot_kind, f.snapshot_utc, f.model_version, f.my_prob, f.yes_bid, f.yes_ask,
-              f.market_mid, f.vegas_spread, f.vegas_prob, f.outcome, f.resolved_at, v.reason AS void_reason
+              f.market_mid, f.poly_bid, f.poly_ask, f.poly_mid, f.vegas_spread, f.vegas_prob, f.outcome, f.resolved_at, v.reason AS void_reason
          FROM forecasts f LEFT JOIN markets m ON m.ticker = f.ticker LEFT JOIN forecast_voids v ON v.forecast_id = f.id
         WHERE f.snapshot_kind <> 'manual' ORDER BY f.id`,
     )
@@ -65,7 +65,7 @@ export interface ResultLine {
   week: number | 'all';
   season: number;
   n: number;
-  brier: { model: number | null; kalshi: number | null; vegas: number | null };
+  brier: { model: number | null; kalshi: number | null; vegas: number | null; polymarket?: number | null };
   log_loss: { model: number | null; kalshi: number | null; vegas: number | null };
 }
 
@@ -73,7 +73,7 @@ export interface ResultLine {
 export function feedResults(db: Db): ResultLine[] {
   const raw = db
     .prepare(
-      `SELECT f.game_id, f.ticker, f.snapshot_kind, f.model_version, f.my_prob, f.market_mid, f.vegas_prob, f.yes_bid, f.yes_ask, f.outcome, g.season, g.week
+      `SELECT f.game_id, f.ticker, f.snapshot_kind, f.model_version, f.my_prob, f.market_mid, f.poly_mid, f.vegas_prob, f.yes_bid, f.yes_ask, f.outcome, g.season, g.week
          FROM forecasts f JOIN games g ON g.game_id = f.game_id
         WHERE f.snapshot_kind <> 'manual' AND f.outcome IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM forecast_voids v WHERE v.forecast_id = f.id)`,
@@ -96,7 +96,7 @@ export function feedResults(db: Db): ResultLine[] {
       season: Number(season),
       week: week === 'all' ? 'all' : Number(week),
       n: g.length,
-      brier: { model: r4(a.mine.brier) as number | null, kalshi: r4(a.market.brier) as number | null, vegas: r4(a.vegas.brier) as number | null },
+      brier: { model: r4(a.mine.brier) as number | null, kalshi: r4(a.market.brier) as number | null, vegas: r4(a.vegas.brier) as number | null, polymarket: r4(a.poly.brier) as number | null },
       log_loss: { model: r4(a.mine.logLoss) as number | null, kalshi: r4(a.market.logLoss) as number | null, vegas: r4(a.vegas.logLoss) as number | null },
     });
   }
@@ -119,7 +119,7 @@ export function feedFacts(db: Db, days = 60, now = new Date()): Table {
 
 const DESCRIPTIONS: Record<string, string> = {
   'games.json': 'Every game with a logged forecast. home_points/away_points/completed fill in after the game.',
-  'forecasts.json': 'Win-probability forecasts. my_prob = P(yes_team wins) from model_version; Kalshi yes_bid/yes_ask in cents and market_mid at the same moment; vegas_spread is home-perspective (negative = home favored), vegas_prob = P(yes_team wins) from it (normal, sd 13.5). outcome 1/0 once graded; void_reason set when a row cannot be graded fairly. Kalshi lists one market per team, so each game appears twice per model and snapshot (mirror images); keep one ticker per game when scoring.',
+  'forecasts.json': 'Win-probability forecasts. my_prob = P(yes_team wins) from model_version; Kalshi yes_bid/yes_ask in cents and market_mid at the same moment; poly_bid/poly_ask (cents) and poly_mid are the Polymarket price for the same team (from 2026-12-12; poly_mid only when the two sides are within 10 cents); vegas_spread is home-perspective (negative = home favored), vegas_prob = P(yes_team wins) from it (normal, sd 13.5). outcome 1/0 once graded; void_reason set when a row cannot be graded fairly. Kalshi lists one market per team, so each game appears twice per model and snapshot (mirror images); keep one ticker per game when scoring.',
   'spreads.json': 'Point-spread model (m1-margin): home_margin = predicted home minus away points; vegas_spread home-perspective at the snapshot.',
   'results.json': 'Brier score and log loss (lower is better) per model and snapshot kind, season to date (week "all") and by week. One market per game, voided rows excluded.',
   'facts.json': 'Injury/availability facts extracted from official reports, shows and articles: status (out, doubtful, questionable, probable, available, returning, limited), game_ref (upcoming, previous = a recap, season), official = conference availability report. Last 60 days.',

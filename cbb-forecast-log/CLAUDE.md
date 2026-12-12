@@ -115,3 +115,22 @@ driver and passes the handle in. No actions, no writes, so every viewer (Tailsca
 Board = each day's games, home team's chance: v2-anchor ("Model"), v1-blend ("Ratings"), Kalshi, Vegas, edge, injury flags
 from `news_facts`; a row opens every snapshot, the lines, both teams' ratings, rotation and news. Scores and ratings move
 once a day (the 05:43 `daily`). Private only: it shows CBBD ratings and player stats, which are not published anywhere.
+
+## Polymarket (2026-12-12, Drew: "Yes, add it")
+
+A second market price on every forecast row, next to Kalshi. `src/polymarket.ts`: public Gamma API
+(`gamma-api.polymarket.com/events?series_id=`, cbb 10470, cfb 12756), GET only, no key, no order or sign-in code; the
+trading code in `~/Projects/kalshi` is not used. The file imports nothing, and cfb-forecast-log's snapshot reads it too.
+
+- One moneyline market per game. Names carry mascots ("North Carolina Tar Heels"): `polyTeam` tries the name, then drops up
+  to 3 trailing words, through the Kalshi aliases. An event is used only when both teams are the two teams of one stored
+  game within 36 hours; anything else is counted as not matched, never guessed.
+- Columns on `forecasts`: `poly_bid`, `poly_ask` (cents, yes_team's side), `poly_mid` (only when both sides are quoted
+  within 10 cents: `MAX_SPREAD`), `poly_slug`. Added by `openDb` on existing databases; the append-only trigger
+  (`trg_forecasts_resolve_only2`) covers them. Rows logged before 2026-12-12 have NULL.
+- **Not a reason to lose a snapshot**: a failed fetch or unmatched event is a warning and the columns stay NULL. This is
+  the one source that does not fail loud, on purpose (a pregame row cannot be retaken).
+- Scored as a third market: `report` has a Polymarket Brier column (games with a `poly_mid`); the Basketball screen shows
+  it on the Board, in each game's snapshots and in Results.
+- First check (2026-12-12, on a copy): 199 events, 147 matched; of 318 markets 271 had a Polymarket quote and 196 a tight
+  mid, on average 0.4 points from Kalshi (largest gap 2.5).
