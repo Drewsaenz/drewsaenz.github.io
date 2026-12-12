@@ -524,6 +524,8 @@ game's availability news), News (facts by team, recaps hidden, SEC filter), Heal
 data/jobs.log, caffeinate and cron checks, counts). Its only actions are the fixed npm/git commands in `ACTIONS`
 (preview = ratings + snapshot:manual + tracker; grade = resolve + tracker; tracker; git pull --ff-only), one at
 a time, POSTs from other origins refused, and only for the owner (see Data feed: view-only sharing). It writes nothing itself and has no order or Kalshi-auth code.
+Football / Basketball switch in the header (2026-12-12): `/cbb` is the college basketball screen, read-only views of `../cbb-forecast-log/data/cbb.db`
+(page and queries live in that project's `src/app/`; see its CLAUDE.md). `CBB_DB_PATH` overrides the file.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet
 only (HTTPS at the Mac's tailnet name); the app itself stays bound to 127.0.0.1. Two crontab `@reboot` lines (added 2026-11-30;
 there were none before, whatever this file said) start `caffeinate -is` and `npm run -s app` (output to `data/app.log`)

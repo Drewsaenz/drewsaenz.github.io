@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forecast Desk: Basketball</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d9622b'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3Cpath d='M6.5 16h19M16 6.5v19' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px}
+.sport{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-right:auto}
+.sport a{font-size:14px;padding:5px 12px;color:var(--muted);text-decoration:none}.sport a.on{background:var(--accent);color:#fff;font-weight:600}
+nav button{font:inherit;font-size:14px;background:none;border:0;color:var(--muted);padding:6px 10px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--soft);color:var(--ink);font-weight:600}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 6px}.small{font-size:13px;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+select,input[type=text],input[type=date]{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+label{font-size:14px;display:flex;align-items:center;gap:6px}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer}.btn:disabled{opacity:.45;cursor:default}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;margin-left:4px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.pill.bad{background:var(--bad);color:#fff}.pill.warn{background:var(--warn-bg);color:var(--warn-ink)}.pill.ok{background:var(--ok);color:#fff}
+.pos{color:var(--ok);font-weight:600}.neg{color:var(--bad);font-weight:600}.b{font-weight:650}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.tile .v{font-size:20px;font-weight:650}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two>*{min-width:0}@media (max-width:760px){.two{grid-template-columns:1fr}}
+.empty{color:var(--muted);font-size:14px;padding:8px 2px}
+.linkbtn{font:inherit;font-size:13px;background:none;border:0;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+details.tgroup{border-bottom:1px solid var(--line)}details.tgroup>summary{cursor:pointer;padding:10px 2px;font-size:14px;font-weight:650}details.tgroup>summary .small{font-weight:400}
+a{color:var(--accent)}
+.show-s{display:none}@media (max-width:600px){.hide-s{display:none}.show-s{display:block}th,td{padding:6px 4px}}
+</style></head>
+<body>
+<header><div class="bar"><div class="brand">Forecast Desk</div>
+<div class="sport"><a href="/">Football</a><a href="/cbb" class="on">Basketball</a></div>
+<nav><button data-tab="board" class="on">Board</button><button data-tab="teams">Teams</button><button data-tab="news">News</button><button data-tab="results">Results</button><button data-tab="data">Data</button></nav></div></header>
+<main>
+<section id="tab-board">
+  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <h2 style="margin:0" id="bd-title">Games</h2>
+      <div class="row" style="margin:0"><button class="btn" id="bd-prev">&larr;</button><input type="date" id="bd-date"><button class="btn" id="bd-next">&rarr;</button><button class="btn" id="bd-today">Today</button></div></div>
+    <div class="small" id="bd-note"></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="bd-q" placeholder="Filter team" style="flex:1;min-width:140px"><label><input type="checkbox" id="bd-edge"> Model and Kalshi 5+ points apart</label><label><input type="checkbox" id="bd-news"> Has injury news</label></div>
+    <div class="scroll" id="bd-table"></div></div>
+  <div id="gm"></div>
+</section>
+
+<section id="tab-teams" hidden>
+  <div class="card" id="tm-list-card"><h2>Teams</h2>
+    <div class="small" id="tm-note"></div>
+    <div class="row" style="margin-top:10px"><input type="text" id="tm-q" placeholder="Search team or conference" style="flex:1;min-width:140px"></div>
+    <div class="scroll" id="tm-table"></div></div>
+  <div id="tm-detail"></div>
+</section>
+
+<section id="tab-news" hidden>
+  <div class="card"><h2>Injury and availability news</h2>
+    <div class="small">Facts pulled from articles (Yahoo, NBC Sports, RotoWire) and show transcripts (The Field Of 68, CBS Sports, Locked On, Hoops HQ, EvanMiya). No model reads these yet.</div>
+    <div class="row" style="margin-top:10px"><select id="nw-days"><option value="1">Last day</option><option value="3" selected>Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option></select>
+      <label><input type="checkbox" id="nw-recap" checked> Hide recaps of games already played</label><input type="text" id="nw-q" placeholder="Filter team or player" style="flex:1;min-width:140px"></div>
+    <div id="nw-list"></div></div>
+  <div class="card"><h2>Sources</h2><div class="scroll" id="nw-src"></div></div>
+</section>
+
+<section id="tab-results" hidden>
+  <div class="tiles" id="rs-tiles"></div>
+  <div class="card"><h2>Scores</h2><div class="small">Brier score: the average squared miss, lower is better. One market per game; voided and manual rows left out. A few hundred games is still a small sample.</div><div class="scroll" id="rs-overall" style="margin-top:10px"></div></div>
+  <div class="two"><div class="card"><h2>By day</h2><div class="scroll" id="rs-days"></div></div>
+  <div class="card"><h2>Calibration</h2><div class="small">When the model gave the favorite this chance, how often the favorite won (morning snapshot).</div><div class="scroll" id="rs-cal" style="margin-top:10px"></div></div></div>
+</section>
+
+<section id="tab-data" hidden>
+  <div class="tiles" id="dt-tiles"></div>
+  <div class="two"><div class="card"><h2>What is stored</h2><div class="scroll" id="dt-counts"></div></div>
+  <div class="card"><h2>Seasons</h2><div class="scroll" id="dt-seasons"></div></div></div>
+  <div class="card"><h2>Where it comes from</h2><div class="small">
+    <p><b>Games, scores, box scores, betting lines, ratings, player stats:</b> the CollegeBasketballData.com API, pulled every morning.</p>
+    <p><b>Market prices:</b> Kalshi's public college basketball game markets, read at each snapshot. Nothing here places orders.</p>
+    <p><b>News:</b> RSS articles and YouTube show transcripts, checked hourly; a language model pulls out who is out, doubtful or back.</p>
+    <p><b>The model:</b> <i>v1-blend</i> averages two rating-based estimates (Elo, and this season's efficiency ratings). <i>v2-anchor</i> starts from the Vegas line and lets v1 move it slightly. Both are logged in the morning and again before tip, then graded against the result.</p></div></div>
+</section>
+</main>
+<script>
+var TZ='America/Chicago';
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function get(u){return fetch(u).then(function(r){return r.json()})}
+function pct(x){return x==null?'—':Math.round(x*100)+'%'}
+function num(x,d){return x==null?'—':Number(x).toFixed(d==null?1:d)}
+function br(x){return x==null?'—':Number(x).toFixed(4)}
+function tm(iso){return iso?new Date(iso).toLocaleString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'}):'—'}
+function dt(iso){return iso?new Date(iso).toLocaleString('en-US',{timeZone:TZ,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—'}
+function dd(iso){return iso?new Date(iso).toLocaleString('en-US',{timeZone:TZ,month:'short',day:'numeric'}):'—'}
+function ago(iso){if(!iso)return 'never';var m=Math.round((Date.now()-Date.parse(iso))/60000);if(m<60)return m+' min ago';var h=Math.round(m/60);if(h<48)return h+' h ago';return Math.round(h/24)+' days ago'}
+function spread(x){if(x==null)return '—';return x===0?'PK':(x>0?'+':'−')+Math.abs(x)}
+function table(head,rows){return rows.length?'<table><tr>'+head+'</tr>'+rows.join('')+'</table>':'<div class="empty">Nothing yet.</div>'}
+function stPill(s){var c=s==='out'?'bad':(s==='doubtful'||s==='questionable'||s==='limited')?'warn':(s==='available'||s==='returning'||s==='probable')?'ok':'';return '<span class="pill '+c+'">'+esc(s)+'</span>'}
+function factRows(fs,hideRecap){return fs.filter(function(f){return!hideRecap||f.game_ref!=='previous'}).map(function(f){
+  return '<tr><td style="white-space:nowrap">'+dt(f.as_of)+'</td><td><b>'+esc(f.player||'(team)')+'</b> '+stPill(f.status)+(f.game_ref==='previous'?'<span class="pill">recap</span>':'')+(f.game_ref==='season'?'<span class="pill">season</span>':'')+'<div class="small">'+esc(f.detail)+'</div></td><td class="small hide-s">'+(/^https?:/.test(f.source_url||'')?'<a href="'+esc(f.source_url)+'" target="_blank" rel="noopener">'+esc(f.source_channel||'source')+'</a>':esc(f.source_channel||''))+'</td></tr>'})}
+
+var tabs=[].slice.call(document.querySelectorAll('nav button')),loaded={};
+function show(name){tabs.forEach(function(b){b.classList.toggle('on',b.dataset.tab===name)});
+  ['board','teams','news','results','data'].forEach(function(t){$('tab-'+t).hidden=t!==name});
+  if(!loaded[name]){loaded[name]=1;({board:loadBoard,teams:loadTeams,news:loadNews,results:loadResults,data:loadData})[name]()}
+  try{history.replaceState(null,'','#'+name)}catch(e){}}
+tabs.forEach(function(b){b.onclick=function(){show(b.dataset.tab)}});
+
+/* ---------- Board ---------- */
+var bd=null;
+function loadBoard(date){get('/cbb/api/board'+(date?'?date='+date:'')).then(function(d){bd=d;$('bd-date').value=d.date;renderBoard()})}
+function newsPills(n){var s='';if(n.out)s+='<span class="pill bad">'+n.out+' out</span>';if(n.doubtful)s+='<span class="pill warn">'+n.doubtful+' doubtful</span>';if(n.questionable)s+='<span class="pill warn">'+n.questionable+' ?</span>';return s}
+function renderBoard(){var d=bd,q=$('bd-q').value.toLowerCase(),oe=$('bd-edge').checked,on=$('bd-news').checked;
+  $('bd-title').textContent='Games, '+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
+  var kinds={};d.games.forEach(function(g){if(g.kind)kinds[g.kind]=(kinds[g.kind]||0)+1});
+  $('bd-note').innerHTML=d.games.length?d.games.length+' games with a Kalshi market. Percentages are the home team\'s chance to win (neutral site: the team listed second). Model = '+esc(d.main_model)+', which starts from the Vegas line; Ratings = '+esc(d.ratings_model)+', ratings only.'+(kinds.manual?' <span class="pill warn">'+kinds.manual+' preview rows, not scored</span>':''):'No forecasts logged for this date.'+(d.first?' Logging started '+d.first+'.':'');
+  var rows=d.games.filter(function(g){var e=g.model!=null&&g.kalshi!=null?g.model-g.kalshi:null;
+    if(q&&(g.home+' '+g.away).toLowerCase().indexOf(q)<0)return false;
+    if(oe&&!(e!=null&&Math.abs(e)>=0.05))return false;
+    if(on&&!(newsPills(g.home_news)||newsPills(g.away_news)))return false;return true}).map(function(g){
+    var e=g.model!=null&&g.kalshi!=null?g.model-g.kalshi:null,fin=g.status==='final';
+    var res=fin?'<span class="b">'+g.away_points+'–'+g.home_points+'</span>':g.status==='in_progress'?'<span class="pill ok">live</span>':tm(g.start);
+    var hw=fin&&g.home_points>g.away_points,aw=fin&&g.away_points>g.home_points;
+    return '<tr class="click" data-id="'+g.id+'"><td class="hide-s" style="white-space:nowrap">'+res+'</td><td><div class="small show-s">'+res+'</div><span class="'+(aw?'b':'')+'">'+esc(g.away)+'</span>'+newsPills(g.away_news)+(g.neutral?' vs ':' @ ')+'<span class="'+(hw?'b':'')+'">'+esc(g.home)+'</span>'+newsPills(g.home_news)+(g.kind==='manual'?'<span class="pill warn">preview</span>':'')+(g.voided?'<span class="pill">void</span>':'')+'</td>'+
+      '<td class="n b">'+pct(g.model)+'</td><td class="n hide-s">'+pct(g.ratings)+'</td><td class="n">'+pct(g.kalshi)+'</td><td class="n hide-s">'+pct(g.vegas)+'</td><td class="n hide-s">'+spread(g.spread)+'</td>'+
+      '<td class="n '+(e==null||Math.abs(e)<0.05?'':e>0?'pos':'neg')+'">'+(e==null?'—':(e>0?'+':'−')+Math.abs(Math.round(e*100)))+'</td></tr>'});
+  $('bd-table').innerHTML=table('<th class="hide-s">Tip / final</th><th>Away @ Home</th><th class="n">Model</th><th class="n hide-s">Ratings</th><th class="n">Kalshi</th><th class="n hide-s">Vegas</th><th class="n hide-s">Home line</th><th class="n" title="Model minus Kalshi, in points of probability">Edge</th>',rows);
+  [].forEach.call(document.querySelectorAll('#bd-table tr.click'),function(tr){tr.onclick=function(){loadGame(tr.dataset.id)}});
+  $('bd-prev').disabled=!d.first||d.date<=d.first;$('bd-next').disabled=!d.last||d.date>=d.last}
+function shift(n){var t=new Date(Date.parse(bd.date+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);loadBoard(t)}
+$('bd-prev').onclick=function(){shift(-1)};$('bd-next').onclick=function(){shift(1)};$('bd-today').onclick=function(){loadBoard()};
+$('bd-date').onchange=function(){loadBoard(this.value)};$('bd-q').oninput=renderBoard;$('bd-edge').onchange=renderBoard;$('bd-news').onchange=renderBoard;
+
+function sideCard(s){var r=s.rating;
+  var pl=s.players.map(function(p){return '<tr><td>'+esc(p.name)+' <span class="small">'+esc(p.pos)+'</span></td><td class="n">'+num(p.mpg)+'</td><td class="n">'+num(p.ppg)+'</td><td class="n hide-s">'+num(p.usage)+'</td><td class="n">'+num(p.porpag)+'</td></tr>'});
+  var last=s.last.map(function(x){return '<span class="pill '+(x.won?'ok':'bad')+'" title="'+esc((x.site==='A'?'at ':x.site==='N'?'vs ':'')+x.opponent)+' '+x.us+'–'+x.them+'">'+(x.won?'W':'L')+'</span>'}).join('');
+  return '<div class="card"><h2><button class="linkbtn" style="font-size:17px;font-weight:650;color:var(--ink);text-decoration:none" onclick="openTeam('+s.team_id+')">'+esc(s.team)+'</button></h2>'+
+    '<div class="small">'+(r?'Net rating '+num(r.net_rating)+' (#'+r.rank_net+'), offense '+num(r.off_rating)+', defense '+num(r.def_rating)+'. ':'')+(s.elo!=null?'Elo '+Math.round(s.elo)+'. ':'')+(last?'Last '+s.last.length+': '+last:'')+'</div>'+
+    '<h3>Availability news, last 10 days</h3><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(s.news,false))+'</div>'+
+    '<h3>Rotation</h3><div class="scroll">'+table('<th>Player</th><th class="n">Min</th><th class="n">Pts</th><th class="n hide-s">Usage</th><th class="n" title="Points over replacement per adjusted game">PORPAG</th>',pl)+'</div></div>'}
+function loadGame(id){get('/cbb/api/game?id='+id).then(function(g){if(g.error){return}
+  var fin=g.status==='final';
+  var snaps=g.snapshots.map(function(s){return '<tr><td style="white-space:nowrap">'+dt(s.at)+'</td><td>'+esc(s.kind)+(s.void_reason?'<span class="pill" title="'+esc(s.void_reason)+'">void</span>':'')+'</td><td>'+esc(s.model)+'</td><td class="n b">'+pct(s.p)+'</td><td class="n">'+pct(s.k)+(s.bid!=null?' <span class="small">'+s.bid+'/'+s.ask+'¢</span>':'')+'</td><td class="n">'+pct(s.v)+'</td><td class="n hide-s">'+spread(s.spread)+'</td><td class="n">'+(s.y==null?'':s.y?'won':'lost')+'</td></tr>'});
+  var lines=g.lines.map(function(l){return '<tr><td>'+esc(l.provider)+'</td><td class="n">'+spread(l.spread)+'</td><td class="n hide-s">'+spread(l.spread_open)+'</td><td class="n">'+num(l.over_under)+'</td><td class="n hide-s">'+(l.home_moneyline==null?'—':l.home_moneyline)+' / '+(l.away_moneyline==null?'—':l.away_moneyline)+'</td></tr>'});
+  $('gm').innerHTML='<div class="card"><h2>'+esc(g.away.team)+(g.neutral?' vs ':' @ ')+esc(g.home.team)+(fin?' &nbsp;'+g.away_points+'–'+g.home_points:'')+'</h2>'+
+    '<div class="small">'+dt(g.start)+' Central'+(g.neutral?', neutral site':'')+(g.tournament?', '+esc(g.tournament):'')+'. Percentages are '+esc(g.home.team)+'\'s chance to win.</div>'+
+    '<h3>Every snapshot</h3><div class="scroll">'+table('<th>Logged</th><th>Kind</th><th>Model</th><th class="n">Model</th><th class="n">Kalshi</th><th class="n">Vegas</th><th class="n hide-s">Home line</th><th class="n">'+esc(g.home.team)+'</th>',snaps)+'</div>'+
+    '<h3>Betting lines</h3><div class="scroll">'+table('<th>Book</th><th class="n">Home line</th><th class="n hide-s">Open</th><th class="n">Total</th><th class="n hide-s">Moneyline home / away</th>',lines)+'</div></div>'+
+    '<div class="two">'+sideCard(g.away)+sideCard(g.home)+'</div>';
+  $('gm').scrollIntoView({behavior:'smooth',block:'start'})})}
+
+/* ---------- Teams ---------- */
+var tms=null;
+function loadTeams(){get('/cbb/api/teams').then(function(d){tms=d;$('tm-note').textContent='Season '+(d.season-1)+'-'+String(d.season).slice(2)+'. Efficiency ratings as of '+d.ratings_date+': points per 100 possessions, adjusted for opponents. Pick a team for its schedule, rotation and news.';renderTeams()})}
+function renderTeams(){var q=$('tm-q').value.toLowerCase();
+  var rows=tms.teams.filter(function(t){return!q||(t.school+' '+(t.conference||'')).toLowerCase().indexOf(q)>=0}).slice(0,q?400:60).map(function(t){
+    return '<tr class="click" data-id="'+t.id+'"><td class="n">'+t.rank+'</td><td><b>'+esc(t.school)+'</b>'+(t.out_now?'<span class="pill bad">'+t.out_now+' out</span>':'')+'</td><td class="hide-s">'+esc(t.conference||'')+'</td><td class="n">'+t.w+'-'+t.l+'</td><td class="n b">'+num(t.net)+'</td><td class="n hide-s">'+num(t.off)+'</td><td class="n hide-s">'+num(t.def)+'</td></tr>'});
+  $('tm-table').innerHTML=table('<th class="n">#</th><th>Team</th><th class="hide-s">Conference</th><th class="n">Record</th><th class="n">Net</th><th class="n hide-s">Offense</th><th class="n hide-s">Defense</th>',rows)+(q?'':'<div class="small" style="margin-top:8px">Top 60 shown. Search for any of '+tms.teams.length+' teams.</div>');
+  [].forEach.call(document.querySelectorAll('#tm-table tr.click'),function(tr){tr.onclick=function(){openTeam(tr.dataset.id)}})}
+$('tm-q').oninput=renderTeams;
+function openTeam(id){show('teams');get('/cbb/api/team?id='+id).then(function(t){if(t.error)return;var r=t.rating;
+  var w=t.schedule.filter(function(x){return x.won===true}).length,l=t.schedule.filter(function(x){return x.won===false}).length;
+  var sch=t.schedule.map(function(x){return '<tr'+(x.final?'':' style="color:var(--muted)"')+'><td style="white-space:nowrap">'+dd(x.start)+'</td><td>'+(x.site==='A'?'at ':x.site==='N'?'vs ':'')+esc(x.opponent)+'</td><td class="n">'+(x.final?'<span class="'+(x.won?'pos':'neg')+'">'+(x.won?'W':'L')+'</span> '+x.us+'–'+x.them:tm(x.start))+'</td></tr>'});
+  var pl=t.players.map(function(p){return '<tr><td>'+esc(p.name)+' <span class="small">'+esc(p.pos)+'</span></td><td class="n">'+p.games+'</td><td class="n">'+num(p.mpg)+'</td><td class="n">'+num(p.ppg)+'</td><td class="n hide-s">'+num(p.usage)+'</td><td class="n">'+num(p.porpag)+'</td></tr>'});
+  var tr=t.trend,first=tr[0],lastr=tr[tr.length-1];
+  $('tm-detail').innerHTML='<div class="card"><h2>'+esc(t.school)+' <span class="small">'+esc(t.conference||'')+' · '+w+'-'+l+'</span></h2>'+
+    '<div class="small">'+(r?'Net rating '+num(r.net_rating)+' (#'+r.rank_net+'), offense '+num(r.off_rating)+', defense '+num(r.def_rating)+', as of '+r.date+'.':'')+(first&&lastr&&first!==lastr?' Rank on '+first.date+': #'+first.rank+'.':'')+'</div></div>'+
+    '<div class="two"><div class="card"><h2>Schedule</h2><div class="scroll">'+table('<th>Date</th><th>Opponent</th><th class="n">Result</th>',sch)+'</div></div>'+
+    '<div><div class="card"><h2>Availability news, last 14 days</h2><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(t.news,false))+'</div></div>'+
+    '<div class="card"><h2>Players</h2><div class="scroll">'+table('<th>Player</th><th class="n">G</th><th class="n">Min</th><th class="n">Pts</th><th class="n hide-s">Usage</th><th class="n">PORPAG</th>',pl)+'</div></div></div></div>';
+  $('tm-detail').scrollIntoView({behavior:'smooth',block:'start'})})}
+
+/* ---------- News ---------- */
+var nw=null;
+function loadNews(){get('/cbb/api/news?days='+$('nw-days').value).then(function(d){nw=d;renderNews()})}
+function renderNews(){var q=$('nw-q').value.toLowerCase(),hide=$('nw-recap').checked;
+  var html=nw.teams.map(function(t){var fs=t.facts.filter(function(f){return(!hide||f.game_ref!=='previous')&&(!q||(t.team+' '+(f.player||'')).toLowerCase().indexOf(q)>=0)});if(!fs.length)return '';
+    var out={};fs.forEach(function(f){if(f.status==='out'&&f.player)out[f.player]=1});var n=Object.keys(out).length;
+    return '<details class="tgroup"'+(q?' open':'')+'><summary>'+esc(t.team)+(n?'<span class="pill bad">'+n+' out</span>':'')+' <span class="small">'+fs.length+' fact'+(fs.length>1?'s':'')+', latest '+ago(fs[0].as_of)+'</span>'+(t.team_id?' <button class="linkbtn" onclick="event.preventDefault();openTeam('+t.team_id+')">team page</button>':'')+'</summary><div class="scroll">'+table('<th>When</th><th>What</th><th class="hide-s">Source</th>',factRows(fs,false))+'</div></details>'}).join('');
+  $('nw-list').innerHTML=html||'<div class="empty">No facts in this window.</div>';
+  $('nw-src').innerHTML=table('<th>Source</th><th class="n">Items</th><th class="n">Facts</th><th class="n">Latest</th>',nw.sources.map(function(s){return '<tr><td>'+esc(s.channel||'unknown')+'</td><td class="n">'+s.items+'</td><td class="n">'+s.facts+'</td><td class="n">'+ago(s.latest)+'</td></tr>'}))}
+$('nw-days').onchange=loadNews;$('nw-recap').onchange=renderNews;$('nw-q').oninput=renderNews;
+
+/* ---------- Results ---------- */
+function loadResults(){get('/cbb/api/results').then(function(d){
+  var m=d.overall.filter(function(r){return r.model===d.main_model&&r.kind==='morning'})[0];
+  $('rs-tiles').innerHTML=[['Games graded',m?m.n:0],['Still pending',d.pending_games],['Model Brier',m?br(m.mb):'—'],['Kalshi Brier',m?br(m.kb):'—'],['Vegas Brier',m?br(m.vb):'—']].map(function(t){return '<div class="tile"><div class="small">'+t[0]+'</div><div class="v">'+t[1]+'</div></div>'}).join('');
+  var best=function(r,x){var v=[r.mb,r.kb].filter(function(y){return y!=null});return x!=null&&x===Math.min.apply(null,v)?' b':''};
+  $('rs-overall').innerHTML=table('<th>Snapshot</th><th>Model</th><th class="n">Games</th><th class="n">Model</th><th class="n">Kalshi</th><th class="n">Vegas</th><th class="n hide-s">Model, games with a line</th>',d.overall.map(function(r){return '<tr><td>'+esc(r.kind)+'</td><td>'+esc(r.model)+'</td><td class="n">'+r.n+'</td><td class="n'+best(r,r.mb)+'">'+br(r.mb)+'</td><td class="n'+best(r,r.kb)+'">'+br(r.kb)+'</td><td class="n">'+br(r.vb)+' <span class="small">('+r.n_vegas+')</span></td><td class="n hide-s">'+br(r.mb_lined)+'</td></tr>'}));
+  $('rs-days').innerHTML=table('<th>Date</th><th>Snapshot</th><th class="n">Games</th><th class="n">Model</th><th class="n">Kalshi</th>',d.by_day.map(function(r){return '<tr><td>'+esc(r.date)+'</td><td>'+esc(r.kind)+'</td><td class="n">'+r.n+'</td><td class="n'+best(r,r.mb)+'">'+br(r.mb)+'</td><td class="n'+best(r,r.kb)+'">'+br(r.kb)+'</td></tr>'}));
+  $('rs-cal').innerHTML=table('<th>Model said</th><th class="n">Games</th><th class="n">Average call</th><th class="n">Favorite won</th>',d.calibration.filter(function(b){return b.n}).map(function(b){return '<tr><td>'+b.range+'</td><td class="n">'+b.n+'</td><td class="n">'+pct(b.predicted)+'</td><td class="n">'+pct(b.won)+'</td></tr>'}))})}
+
+/* ---------- Data ---------- */
+function loadData(){get('/cbb/api/health').then(function(h){var L=h.latest,C=h.counts;
+  $('dt-tiles').innerHTML=[['Ratings through',L.ratings||'—'],['Last snapshot',ago(L.snapshot)],['Last graded',ago(L.graded)],['Latest news fact',ago(L.news_fact)],['News last read',ago(L.news_run)]].map(function(t){return '<div class="tile"><div class="small">'+t[0]+'</div><div class="v" style="font-size:17px">'+t[1]+'</div></div>'}).join('');
+  var names={teams:'Division I teams',games:'Games',box_scores:'Team box scores',line_rows:'Betting line rows',daily_ratings:'Daily team ratings',player_seasons:'Player season stat lines',forecasts:'Forecast rows',games_forecast:'Games forecast',news_facts:'News facts',news_items:'Articles and shows read'};
+  $('dt-counts').innerHTML=table('<th>Table</th><th class="n">Rows</th>',Object.keys(names).map(function(k){return '<tr><td>'+names[k]+'</td><td class="n">'+Number(C[k]).toLocaleString()+'</td></tr>'}));
+  $('dt-seasons').innerHTML=table('<th>Season</th><th class="n">Games</th><th class="n">Final</th>',h.seasons.map(function(s){return '<tr><td>'+(s.season-1)+'-'+String(s.season).slice(2)+'</td><td class="n">'+s.games.toLocaleString()+'</td><td class="n">'+s.final.toLocaleString()+'</td></tr>'}))})}
+
+var start=(location.hash||'').slice(1);show(['board','teams','news','results','data'].indexOf(start)>=0?start:'board');
+</script></body></html>

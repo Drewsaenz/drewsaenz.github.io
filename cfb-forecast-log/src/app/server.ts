@@ -10,6 +10,8 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import Database from 'better-sqlite3';
+import { cbbApi, cbbPage, type ReadDb } from '../../../cbb-forecast-log/src/app/view';
 import { openDb } from '../db';
 import { loadEnv } from '../env';
 import { buildFeed } from '../feed';
@@ -29,6 +31,14 @@ export const ACTIONS: Record<string, { label: string; steps: [string, string[]][
   tracker: { label: 'Rebuild the tracker page', steps: [['npm', ['run', '-s', 'tracker']]] },
   pull: { label: 'Pull code updates', steps: [['git', ['pull', '--ff-only']]] },
 };
+
+// Basketball screen: ../cbb-forecast-log's database, opened read-only. Its views live in that project (src/app/view.ts).
+const CBB_DB = process.env.CBB_DB_PATH ?? path.resolve(PROJECT, '..', 'cbb-forecast-log', 'data', 'cbb.db');
+let cbb: ReadDb | null = null;
+function cbbDb(): ReadDb | null {
+  if (!cbb && fs.existsSync(CBB_DB)) cbb = new Database(CBB_DB, { readonly: true, fileMustExist: true }) as unknown as ReadDb;
+  return cbb;
+}
 
 let running: { action: string; output: string; done: boolean; ok: boolean | null; started: string } | null = null;
 
@@ -135,6 +145,13 @@ export function createServer(owners: string[] = ownersFromEnv()): http.Server {
         return json(res, buildFeed(db, { includePrivate: true })[name]);
       }
       if (req.method === 'GET' && url.pathname === '/') return send(res, 200, APP_HTML, 'text/html');
+      if (req.method === 'GET' && (url.pathname === '/cbb' || url.pathname === '/cbb/')) return send(res, 200, cbbPage(), 'text/html');
+      if (req.method === 'GET' && url.pathname.startsWith('/cbb/api/')) {
+        const c = cbbDb();
+        if (!c) return json(res, { error: 'cbb-forecast-log has no database yet' }, 503);
+        const out = cbbApi(c, url.pathname.slice('/cbb/api/'.length), url.searchParams);
+        return out === undefined ? json(res, { error: 'unknown view' }, 404) : out === null ? json(res, { error: 'not found' }, 404) : json(res, out);
+      }
       if (req.method === 'GET' && url.pathname === '/tracker') {
         const file = path.join(REPORTS_DIR, 'tracker.html');
         return fs.existsSync(file) ? send(res, 200, fs.readFileSync(file, 'utf8'), 'text/html') : send(res, 404, 'Run "Rebuild the tracker page" first.', 'text/plain');

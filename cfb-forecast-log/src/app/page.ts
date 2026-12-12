@@ -10,7 +10,9 @@ export const APP_HTML = `<!doctype html>
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.brand{font-weight:700;font-size:16px;margin-right:auto}
+.brand{font-weight:700;font-size:16px}
+.sport{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-right:auto}
+.sport a{font-size:14px;padding:5px 12px;color:var(--muted);text-decoration:none}.sport a.on{background:var(--accent);color:#fff;font-weight:600}
 nav button{font:inherit;font-size:14px;background:none;border:0;color:var(--muted);padding:6px 10px;border-radius:8px;cursor:pointer}
 nav button.on{background:var(--soft);color:var(--ink);font-weight:600}
 main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
@@ -49,6 +51,7 @@ iframe{display:block;width:100%;height:80vh;border:0;background:transparent}
 </style></head>
 <body>
 <header><div class="bar"><div class="brand">Forecast Desk</div>
+<div class="sport"><a href="/" class="on">Football</a><a href="/cbb">Basketball</a></div>
 <nav><button data-tab="board" class="on">Board</button><button data-tab="games">Games</button><button data-tab="news">News</button><button data-tab="picks">Picks</button><button data-tab="health">Health &amp; actions</button></nav></div></header>
 <main>
 <section id="tab-board"><iframe id="tracker" src="/tracker" title="Tracker page" scrolling="no"></iframe></section>

@@ -105,3 +105,13 @@ All have `raw` JSON except the narrow ones. Home perspective throughout (negativ
 - First run (2026-12-12): 17 articles, 33 facts, 47k in / 10k out tokens (about $0.10).
 - **No model reads the facts yet.** An availability model (player impact from PORPAG / minutes x status weight, faded
   toward tip like CFB v5) is a new model_version and needs Drew's OK on the design.
+
+## Basketball screen in Forecast Desk (2026-12-12, for sharing with Nick)
+
+Forecast Desk (`../cfb-forecast-log`, `npm run app`, port 3300) has a Football / Basketball switch. Basketball is `/cbb`:
+`src/app/page.html` (the page) and `src/app/view.ts` (read-only queries: board, game, teams, team, news, results, health,
+served as `/cbb/api/<name>`). view.ts imports only node built-ins: the cfb server opens `data/cbb.db` read-only with its own
+driver and passes the handle in. No actions, no writes, so every viewer (Tailscale share included) sees all of it.
+Board = each day's games, home team's chance: v2-anchor ("Model"), v1-blend ("Ratings"), Kalshi, Vegas, edge, injury flags
+from `news_facts`; a row opens every snapshot, the lines, both teams' ratings, rotation and news. Scores and ratings move
+once a day (the 05:43 `daily`). Private only: it shows CBBD ratings and player stats, which are not published anywhere.
