@@ -540,6 +540,7 @@ and the embedded tracker, so every matching column heading, tile label and statu
 pill: add its words to the glossary. Game pages open with an at-a-glance summary of the latest scheduled look (model, Kalshi, Vegas, and one
 sentence on whether they agree); older football models sit behind "Show older models". The public tracker page is not touched.
 Board restyle (2026-12-12, `src/board.ts`, shell in `src/tracker.ts`): each game has a win-chance line (0 to 100%, model dot, Kalshi bar, Vegas diamond, the edge shaded between), the tag sits beside the team name, and a week with nothing behind the remembered filter opens on All games. `renderBoard` is shared with the public page, so the next `npm run publish` carries the new look there.
+Games tab restyle (2026-12-12, `src/app/page.ts`): the list is grouped by day with scores and has earlier/later week arrows (shown only where `/api/games?week=` answers, so not on the shared copy); a game opens with a scoreboard header, and "How it moved" has a line chart of the main model, Kalshi and Vegas at each scheduled look (`moveChart`) above the table.
 Football / Basketball switch in the header (2026-12-12): `/cbb` is the college basketball screen, read-only views of `../cbb-forecast-log/data/cbb.db`
 (page and queries live in that project's `src/app/`; see its CLAUDE.md). `CBB_DB_PATH` overrides the file.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet

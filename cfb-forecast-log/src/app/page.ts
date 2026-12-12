@@ -5,8 +5,8 @@ export const APP_HTML = `<!doctype html>
 <title>Forecast Desk</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='6.5' transform='rotate(-35 16 16)' fill='%23fff'/%3E%3Cpath d='M12.6 18.4l6.8-4.8M13.6 16.2l1.4 2M15.3 15l1.4 2M17 13.8l1.4 2' stroke='%231f6feb' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7}
-@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633}}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633;--s1:#3987e5;--s2:#d95926;--s3:#199e70}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
@@ -63,7 +63,24 @@ tr.dim>td{color:var(--muted)}td.when{white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;vertical-align:middle}
 .seg button{font:inherit;font-size:13px;border:0;background:var(--card);color:var(--muted);padding:5px 10px;cursor:pointer}.seg button.on{background:var(--accent);color:#fff;font-weight:600}
 .ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:16px 0 8px;font-size:13px;color:var(--muted)}
-@media (max-width:520px){.gtile{padding:8px}.gtile .v{font-size:19px}}
+.wkbar{display:flex;align-items:center;gap:6px;margin-bottom:4px}.wkbar h2{margin:0 auto 0 0}
+.wkbtn{font:inherit;font-size:16px;line-height:1;width:30px;height:30px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}.wkbtn:disabled{opacity:.35;cursor:default}
+.day{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:14px 10px 4px}.day:first-child{padding-top:4px}
+.game .tm{display:flex;justify-content:space-between;gap:10px;font-weight:550}.game .tm.w{font-weight:700}.game .tm.l{color:var(--muted);font-weight:400}.game .sc{font-variant-numeric:tabular-nums}
+.game .s{margin-top:2px}.game .s .pill{margin-left:8px}
+.hero{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+.hero .tn{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.2}.hero .pts{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.hero .r{text-align:right}.hero .l{color:var(--muted)}.hero .l .tn,.hero .l .pts{font-weight:500}
+.hero .mid{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--soft);border-radius:999px;padding:3px 10px}
+.herosub{margin-top:6px}
+.ic{display:inline-block;flex:none;margin-right:6px;vertical-align:middle}.ic.m{width:11px;height:11px;border-radius:50%;background:var(--s1)}.ic.k{width:4px;height:14px;border-radius:2px;background:var(--s2)}.ic.v{width:9px;height:9px;border:2px solid var(--s3);transform:rotate(45deg);margin-left:2px;margin-right:8px}
+.h3{font-size:17px;font-weight:700;margin:26px 0 6px}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted);margin:10px 0 0}.key span{display:inline-flex;align-items:center}
+svg.mv{width:100%;height:auto;display:block;margin:2px 0 10px;overflow:visible}
+.mv .grid{stroke:var(--line);stroke-width:1}.mv text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}.mv text.lbl{fill:var(--ink);font-size:12px;font-weight:600}
+.mv .col{fill:transparent}.mv .col:hover,.mv .col:focus{fill:var(--soft);outline:none}
+.mv polyline{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.mv circle{stroke:var(--card);stroke-width:2;pointer-events:none}.mv polyline{pointer-events:none}
+@media (max-width:520px){.gtile{padding:8px}.gtile .v{font-size:19px}.hero .tn{font-size:17px}.hero .pts{font-size:26px}.hero{gap:8px}}
 </style></head>
 <body>
 <header><div class="bar"><div class="brand">Forecast Desk</div>
@@ -74,7 +91,7 @@ tr.dim>td{color:var(--muted)}td.when{white-space:nowrap}
 
 <section id="tab-games" hidden>
   <div class="grid">
-    <div class="card"><h2 id="wk">Games</h2><p class="lede">Pick a game to see what the model, the markets and the injury news said.</p>
+    <div class="card"><div class="wkbar"><h2 id="wk">Games</h2><button class="wkbtn" id="wkprev" title="Earlier week" aria-label="Earlier week" hidden>&lsaquo;</button><button class="wkbtn" id="wknext" title="Later week" aria-label="Later week" hidden>&rsaquo;</button></div><p class="lede">Pick a game to see what the model, the markets and the injury news said.</p>
       <div class="row"><label><input type="checkbox" id="gsec"> SEC only</label><input type="text" id="gq" placeholder="Search team" style="flex:1;min-width:120px"></div>
       <div class="games" id="glist"></div></div>
     <div class="card" id="gdetail"><div class="empty">Pick a game.</div></div>
@@ -125,11 +142,21 @@ tabs.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.ta
 
 // games
 var games=[],sel=null,flip=false,asLine=false;
-function loadGames(){get('/api/games').then(function(d){games=d.games||[];document.getElementById('wk').textContent=d.week?'Week '+d.week+' games':'Games';renderList()})}
-function renderList(){var sec=document.getElementById('gsec').checked,q=document.getElementById('gq').value.toLowerCase();
+var wk=null,wkMax=null,wkOk=false;
+function wkUrl(w){return '/api/games?season='+w.season+'&week='+w.week}
+function loadGames(){fetch(wk?wkUrl(wk):'/api/games').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){games=d.games||[];
+if(d.week){wk={season:d.season,week:d.week};if(wkMax==null){wkMax=d.week;
+// Earlier weeks are offered only where they can be read (the shared copy carries the current week only).
+if(d.week>1)fetch(wkUrl({season:d.season,week:d.week-1})).then(function(r){wkOk=r.ok;wkNav()}).catch(function(){})}}
+document.getElementById('wk').textContent=d.week?'Week '+d.week:'Games';wkNav();renderList()}).catch(function(){if(wk&&wkMax!=null&&wk.week!==wkMax){wk.week=wkMax;loadGames()}})}
+function wkNav(){var p=document.getElementById('wkprev'),n=document.getElementById('wknext');p.hidden=n.hidden=!wkOk||!wk;if(wk){p.disabled=wk.week<=1;n.disabled=wk.week>=wkMax}}
+document.getElementById('wkprev').addEventListener('click',function(){if(wk&&wk.week>1){wk.week--;loadGames()}});
+document.getElementById('wknext').addEventListener('click',function(){if(wk&&wk.week<wkMax){wk.week++;loadGames()}});
+function renderList(){var sec=document.getElementById('gsec').checked,q=document.getElementById('gq').value.toLowerCase(),last='';
 var html=games.filter(function(g){return(!sec||g.sec)&&(!q||(g.home+' '+g.away).toLowerCase().indexOf(q)>=0)}).map(function(g){
-var score=g.completed&&g.home_points!=null?' · Final '+g.away_points+'–'+g.home_points:'';
-return '<button class="game'+(sel===g.game_id?' on':'')+'" data-id="'+g.game_id+'"><div class="t">'+esc(g.away)+' at '+esc(g.home)+(g.sec?'<span class="pill sec">SEC</span>':'')+'</div><div class="s">'+t(g.kickoff_utc)+score+'</div></button>'}).join('');
+var day=t(g.kickoff_utc,{weekday:'long',month:'short',day:'numeric'}),hd=day!==last?'<div class="day">'+day+'</div>':'';last=day;
+var fin=g.completed&&g.home_points!=null,hw=fin&&g.home_points>g.away_points,aw=fin&&g.away_points>g.home_points;
+return hd+'<button class="game'+(sel===g.game_id?' on':'')+'" data-id="'+g.game_id+'"><div class="tm'+(aw?' w':hw?' l':'')+'"><span>'+esc(g.away)+'</span><span class="sc">'+(fin?g.away_points:'')+'</span></div><div class="tm'+(hw?' w':aw?' l':'')+'"><span>'+esc(g.home)+'</span><span class="sc">'+(fin?g.home_points:'')+'</span></div><div class="s">'+t(g.kickoff_utc,{hour:'numeric',minute:'2-digit'})+(fin?' · Final':'')+(g.sec?'<span class="pill sec">SEC</span>':'')+'</div></button>'}).join('');
 var el=document.getElementById('glist');el.innerHTML=html||'<div class="empty">No games match.</div>';
 el.querySelectorAll('.game').forEach(function(b){b.addEventListener('click',function(){sel=Number(b.dataset.id);flip=false;renderList();loadGame()})})}
 document.getElementById('gsec').addEventListener('change',renderList);document.getElementById('gq').addEventListener('input',renderList);
@@ -143,6 +170,26 @@ var showAll=false;
 var KIND={tuesday:['Tuesday','The early look, Tuesday 7 AM, before most of the week’s news.'],report:['After injury report','Wednesday evening, right after the SEC’s first availability report.'],friday:['Friday','Friday evening, after most lineup news is out.'],pregame:['Pregame','About 90 minutes before kickoff. The last look.'],manual:['Manual check','Run by hand outside the schedule. Shown for reference, never scored.']};
 function shortM(m){return m.replace(/-(fused|anchor|blend|avail|qb)$/,'')}
 function gtile(label,val,sub,tip,lead){return '<div class="gtile'+(lead?' lead':'')+'" title="'+esc(tip)+'"><div class="small">'+label+'</div><div class="v">'+val+'</div><div class="small">'+sub+'</div></div>'}
+var KSHORT={tuesday:'Tuesday',report:'Report',friday:'Friday',pregame:'Pregame'};
+// Model, Kalshi and Vegas at each scheduled look. val(series,snapshot) gives the number to plot (null to skip), up = better for the chosen team.
+function moveChart(keys,snaps,val,fmt,inv,side){var ks=keys.filter(function(k){return snaps[k].kind!=='manual'});if(ks.length<2)return '';
+var all=[],ser=[['Model','--s1','m'],['Kalshi','--s2','k'],['Vegas','--s3','v']].map(function(d){return{n:d[0],c:d[1],v:ks.map(function(k){var x=val(d[2],snaps[k]);if(x!=null)all.push(inv?-x:x);return x==null?null:(inv?-x:x)})}});
+if(!all.length)return '';
+var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),span=hi-lo,step=span<=10?2:span<=25?5:10;lo=Math.floor((lo-1)/step)*step;hi=Math.ceil((hi+1)/step)*step;
+var box=document.getElementById('gdetail'),W=Math.max(300,Math.min(720,(box?box.clientWidth:640)-38)),H=200,L=44,R=W-92,T=12,B=156,n=ks.length;
+function X(i){return L+18+(R-L-36)*i/(n-1)}function Y(v){return B-(v-lo)/(hi-lo)*(B-T)}function F(v){return fmt(inv?-v:v)}
+var o='<svg class="mv" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Model, Kalshi and Vegas at each look, for '+esc(side)+'">';
+for(var v=lo;v<=hi+0.001;v+=step)o+='<line class="grid" x1="'+L+'" x2="'+R+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+F(v)+'</text>';
+var cw=(R-L)/n;ks.forEach(function(k,i){var s=snaps[k],K=KIND[s.kind]||[s.kind];
+var tip=K[0]+', '+t(s.at)+': '+ser.filter(function(q){return q.v[i]!=null}).map(function(q){return q.n+' '+F(q.v[i])}).join(' · ');
+o+='<rect class="col" x="'+(X(i)-cw/2)+'" y="'+(T-6)+'" width="'+cw+'" height="'+(B-T+12)+'" rx="6" title="'+esc(tip)+'"/><text x="'+X(i)+'" y="'+(B+22)+'" text-anchor="middle">'+esc(KSHORT[s.kind]||s.kind)+'</text>'});
+var ends=[];ser.forEach(function(q){var pts=[],lastI=-1;q.v.forEach(function(v,i){if(v!=null){pts.push(X(i)+','+Y(v));lastI=i}});if(lastI<0)return;
+o+='<polyline points="'+pts.join(' ')+'" style="stroke:var('+q.c+')"/>';q.v.forEach(function(v,i){if(v!=null)o+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="4.5" style="fill:var('+q.c+')"/>'});
+ends.push({x:X(lastI)+10,y:Y(q.v[lastI]),t:q.n+' '+F(q.v[lastI])})});
+ends.sort(function(a,b){return a.y-b.y});for(var i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<14)ends[i].y=ends[i-1].y+14;
+var over=ends.length?ends[ends.length-1].y-(B+2):0;if(over>0)ends.forEach(function(e){e.y-=over});
+ends.forEach(function(e){o+='<text class="lbl" x="'+e.x+'" y="'+(e.y+4)+'">'+esc(e.t)+'</text>'});
+return '<div class="key" aria-hidden="true"><span><i class="ic m"></i>Model</span><span><i class="ic k"></i>Kalshi</span><span><i class="ic v"></i>Vegas</span></div>'+o+'</svg>'}
 function renderGame(d){var g=d.game,side=flip?g.away:g.home,other=flip?g.home:g.away,f=function(p){return p==null?null:(flip?1-p:p)};var cell=function(p){return asLine?fl(line(f(p))):pct(f(p))},vline=function(s){return s.vegas_spread!=null?fl(flip?-s.vegas_spread:s.vegas_spread):cell(s.vegas)};
 var models=ORDER.filter(function(m){return d.snapshots.some(function(s){return s.model_version===m})});
 d.snapshots.forEach(function(s){if(models.indexOf(s.model_version)<0)models.push(s.model_version)});
@@ -164,20 +211,23 @@ var fin='';if(g.completed&&g.home_points!=null&&g.home_points!==g.away_points){v
 var vsub=L.vegas_spread!=null?esc(side)+' '+fl(flip?-L.vegas_spread:L.vegas_spread):'no line posted';
 glance='<div class="glance"><div class="gl-head">'+(g.completed?'Last look before the game':'Latest look')+' · '+esc(K[0])+', '+t(L.at)+'</div>'+
 (mp==null?'':'<div class="vs"><span>'+esc(other)+' '+pct(1-mp)+'</span><span class="r">'+esc(side)+' '+pct(mp)+'</span></div><div class="split" title="The main model’s win chance for each team."><span class="a" style="width:'+Math.round((1-mp)*100)+'%"></span><span class="b" style="width:'+Math.round(mp*100)+'%"></span></div>')+
-'<div class="gtiles">'+gtile('Model ('+esc(shortM(mainM))+')',pct(mp),'chance '+esc(side)+' wins','The main model: starts from the Vegas line, then moves a little for team ratings and fresh injury news.',true)+
-gtile('Kalshi',pct(kp),'prediction market','Kalshi, a prediction market. The price halfway between its buy and sell quotes, read as a win chance.')+
-gtile('Vegas',pct(vp),vsub,'The sportsbook point spread turned into a win chance. Negative spread means favored.')+'</div>'+
+'<div class="gtiles">'+gtile('<i class="ic m"></i>Model ('+esc(shortM(mainM))+')',pct(mp),'chance '+esc(side)+' wins','The main model: starts from the Vegas line, then moves a little for team ratings and fresh injury news.',true)+
+gtile('<i class="ic k"></i>Kalshi',pct(kp),'prediction market','Kalshi, a prediction market. The price halfway between its buy and sell quotes, read as a win chance.')+
+gtile('<i class="ic v"></i>Vegas',pct(vp),vsub,'The sportsbook point spread turned into a win chance. Negative spread means favored.')+'</div>'+
 '<p class="verdict">'+verdict+fin+'</p></div>'}
 var head='<tr><th>When</th>'+models.map(function(m){return '<th class="n'+(MAIN[m]?' main':'')+(m===firstOther?' other':'')+'">'+esc(shortM(m))+'</th>'}).join('')+(hasM1?'<th class="n">m1</th>':'')+'<th class="n">Kalshi</th>'+(hasPoly?'<th class="n">Polymarket</th>':'')+'<th class="n">Vegas</th></tr>';
 var body=keys.map(function(k){var s=snaps[k],K=KIND[s.kind]||[s.kind,''];return '<tr'+(s.kind==='manual'?' class="dim"':'')+'><td class="when" title="'+esc(K[1])+'">'+esc(K[0])+'<div class="small">'+t(s.at)+'</div></td>'+models.map(function(m){return '<td class="n'+(m===firstOther?' other':'')+(MAIN[m]?' main':'')+'">'+cell(s.m[m])+'</td>'}).join('')+(hasM1?'<td class="n">'+m1cell(s)+'</td>':'')+'<td class="n">'+cell(s.kalshi)+'</td>'+(hasPoly?'<td class="n">'+cell(s.poly)+'</td>':'')+'<td class="n">'+(asLine?vline(s):pct(f(s.vegas)))+'</td></tr>'}).join('');
-var result=g.completed&&g.home_points!=null?'<span class="pill">Final: '+esc(g.away)+' '+g.away_points+', '+esc(g.home)+' '+g.home_points+'</span>':'';
+var fin2=g.completed&&g.home_points!=null,hw2=fin2&&g.home_points>g.away_points,aw2=fin2&&g.away_points>g.home_points;
+var hero='<div class="hero"><div class="'+(hw2?'l':'')+'"><div class="tn">'+esc(g.away)+'</div>'+(fin2?'<div class="pts">'+g.away_points+'</div>':'')+'</div><div class="mid">'+(fin2?'Final':'at')+'</div><div class="r'+(aw2?' l':'')+'"><div class="tn">'+esc(g.home)+'</div>'+(fin2?'<div class="pts">'+g.home_points+'</div>':'')+'</div></div><div class="small herosub">'+t(g.kickoff_utc,{weekday:'long',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(g.sec?'<span class="pill sec">SEC</span>':'')+'</div>';
+var chart=moveChart(keys,snaps,function(w,s){if(w==='m')return s.m[mainM]==null?null:(asLine?line(f(s.m[mainM])):f(s.m[mainM])*100);if(w==='k')return s.kalshi==null?null:(asLine?line(f(s.kalshi)):f(s.kalshi)*100);
+if(asLine&&s.vegas_spread!=null)return flip?-s.vegas_spread:s.vegas_spread;return s.vegas==null?null:(asLine?line(f(s.vegas)):f(s.vegas)*100)},asLine?fl:function(v){return Math.round(v)+'%'},asLine,side);
 var facts=[g.away,g.home].map(function(team){var fs=d.facts.filter(function(x){return x.team===team});
 return '<div class="team">'+esc(team)+'</div>'+(fs.length?'<div class="scroll"><table>'+fs.slice(0,25).map(factRow).join('')+'</table></div>':'<div class="empty">No availability news in the 10 days before kickoff.</div>')}).join('');
-document.getElementById('gdetail').innerHTML='<h2>'+esc(g.away)+' at '+esc(g.home)+(g.sec?'<span class="pill sec">SEC</span>':'')+'</h2><div class="small">'+t(g.kickoff_utc,{weekday:'long',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' '+result+'</div>'+glance+
-'<h2 style="margin-top:18px">How it moved</h2><p class="lede">'+(asLine?'Point spread for <b>'+esc(side)+'</b> at each look; negative means favored. Model and Kalshi are win chances turned into points, Vegas is the posted spread.':'Chance that <b>'+esc(side)+'</b> wins, each time the forecast was logged. Rows are frozen when written.')+' Hover a heading for what it means.</p>'+
+document.getElementById('gdetail').innerHTML=hero+glance+
+'<div class="h3">How it moved</div><p class="lede">'+(asLine?'Point spread for <b>'+esc(side)+'</b> at each look; negative means favored. Model and Kalshi are win chances turned into points, Vegas is the posted spread.':'Chance that <b>'+esc(side)+'</b> wins, each time the forecast was logged. Rows are frozen when written.')+' Hover a heading for what it means.</p>'+
 '<div class="ctl"><span>Show <span class="seg"><button id="aspct"'+(asLine?'':' class="on"')+'>Win chance</button><button id="asline"'+(asLine?' class="on"':'')+'>Point spread</button></span></span><span>for <span class="seg"><button id="sidea"'+(flip?' class="on"':'')+'>'+esc(g.away)+'</button><button id="sideh"'+(flip?'':' class="on"')+'>'+esc(g.home)+'</button></span></span>'+
 (rest.length?'<button class="linkbtn" id="allm" title="Earlier and experimental model versions. They keep logging for comparison but are not the ones to read.">'+(showAll?'Hide older models':'Show '+rest.length+' older model'+(rest.length===1?'':'s'))+'</button>':'')+'</div>'+
-(keys.length?'<div class="scroll"><table>'+head+body+'</table></div>':'<div class="empty">No forecasts logged for this game yet.</div>')+'<h2 style="margin-top:18px">Availability news</h2><p class="lede">Injury and lineup items for both teams from the 10 days before kickoff.</p>'+facts;
+chart+(keys.length?'<div class="scroll"><table>'+head+body+'</table></div>':'<div class="empty">No forecasts logged for this game yet.</div>')+'<div class="h3">Availability news</div><p class="lede">Injury and lineup items for both teams from the 10 days before kickoff.</p>'+facts;
 function on(id,fn){var el=document.getElementById(id);if(el)el.addEventListener('click',function(){fn();renderGame(d)})}
 on('aspct',function(){asLine=false});on('asline',function(){asLine=true});on('sidea',function(){flip=true});on('sideh',function(){flip=false});on('allm',function(){showAll=!showAll})}
 function factRow(x){var st=x.status==='out'?'bad':(x.status==='doubtful'||x.status==='questionable'||x.status==='limited')?'warn':'';

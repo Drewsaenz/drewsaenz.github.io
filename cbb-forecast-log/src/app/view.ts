@@ -176,23 +176,29 @@ export function results(db: ReadDb): Row {
   return { main_model: MAIN, overall, by_day: byDay.slice(0, 60), calibration: bins.map((b) => ({ range: `${Math.round(b.lo * 100)}-${Math.round(b.lo * 100 + 10)}%`, n: b.n, predicted: b.n ? b.sum / b.n : null, won: b.n ? b.won / b.n : null })), pending_games: pending };
 }
 
+/**
+ * A team's conference this season, read from its latest game. CBBD's /teams list still files schools under conferences they
+ * have left (Texas and Oklahoma in the Big 12, UCLA and USC in the Pac-12, Houston in the American); game rows carry the current one.
+ */
+const CONF = `COALESCE((SELECT CASE WHEN c.home_team_id = t.team_id THEN c.home_conference ELSE c.away_conference END FROM games c WHERE c.season = ? AND (c.home_team_id = t.team_id OR c.away_team_id = t.team_id) ORDER BY c.start_utc DESC LIMIT 1), t.conference) conference`;
+
 export function teams(db: ReadDb, now = new Date()): Row {
   const season = (db.prepare(`SELECT MAX(season) s FROM ratings_daily`).get() as Row).s as number;
   const date = (db.prepare(`SELECT MAX(date) d FROM ratings_daily WHERE season = ?`).get(season) as Row).d;
   const rows = db
-    .prepare(`SELECT t.team_id id, t.school, t.conference, r.net_rating net, r.off_rating off, r.def_rating def, r.rank_net rank,
+    .prepare(`SELECT t.team_id id, t.school, ${CONF}, r.net_rating net, r.off_rating off, r.def_rating def, r.rank_net rank,
         (SELECT COUNT(*) FROM games g WHERE g.season = ? AND g.status = 'final' AND ((g.home_team_id = t.team_id AND g.home_points > g.away_points) OR (g.away_team_id = t.team_id AND g.away_points > g.home_points))) w,
         (SELECT COUNT(*) FROM games g WHERE g.season = ? AND g.status = 'final' AND ((g.home_team_id = t.team_id AND g.home_points < g.away_points) OR (g.away_team_id = t.team_id AND g.away_points < g.home_points))) l,
         (SELECT COUNT(DISTINCT player) FROM news_facts n WHERE n.team_id = t.team_id AND n.as_of >= ? AND n.status IN ('out', 'doubtful') AND COALESCE(n.game_ref, '') <> 'previous' AND n.position <> 'coach') out_now
       FROM teams t JOIN ratings_daily r ON r.team_id = t.team_id AND r.season = ? AND r.date = ? ORDER BY r.net_rating DESC`)
-    .all(season, season, new Date(now.getTime() - 5 * 86_400_000).toISOString(), season, date) as Row[];
+    .all(season, season, season, new Date(now.getTime() - 5 * 86_400_000).toISOString(), season, date) as Row[];
   return { season, ratings_date: date, teams: rows };
 }
 
 export function team(db: ReadDb, id: number, now = new Date()): Row | null {
-  const t = db.prepare(`SELECT team_id id, school, conference, mascot, venue, city, state FROM teams WHERE team_id = ?`).get(id) as Row | undefined;
-  if (!t) return null;
   const season = (db.prepare(`SELECT MAX(season) s FROM ratings_daily`).get() as Row).s as number;
+  const t = db.prepare(`SELECT t.team_id id, t.school, ${CONF}, t.mascot, t.venue, t.city, t.state FROM teams t WHERE t.team_id = ?`).get(season, id) as Row | undefined;
+  if (!t) return null;
   const trend = db.prepare(`SELECT date, net_rating net, rank_net rank FROM ratings_daily WHERE season = ? AND team_id = ? ORDER BY date`).all(season, id);
   return { ...t, season, rating: rating(db, season, id), trend, schedule: schedule(db, season, id), players: players(db, season, id), news: facts(db, id, new Date(now.getTime() - 14 * 86_400_000).toISOString(), 60) };
 }
