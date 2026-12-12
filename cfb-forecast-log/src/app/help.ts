@@ -82,6 +82,7 @@ const BASKETBALL: Glossary = {
   'home line': 'The sportsbook point spread for the home team. Negative means the home team is favored.',
   edge: 'Model’s win chance minus Kalshi’s, in percentage points. Bigger means a bigger disagreement, not a surer win.',
   'tip / final': 'Tip-off time (Central), or the final score once the game is over.',
+  'win chance': 'The home team’s chance on one line from 0% to 100%, with a tick at 50%. Blue dot: the model. Orange bar: Kalshi. Green diamond: Vegas. The shaded stretch is the gap between the model and Kalshi.',
   'away @ home': 'Visitor first, home team second. "vs" means a neutral court. Percentages on this row are the second team’s chance to win.',
   morning: 'Logged at 10 AM Central on game day.',
   kind: 'When the forecast was logged: morning (10 AM) or pregame (shortly before tip-off).',

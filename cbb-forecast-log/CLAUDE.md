@@ -185,3 +185,5 @@ trading code in `~/Projects/kalshi` is not used. The file imports nothing, and c
   news the way a listed report does.
 - Checked 2026-12-12 on a copy of the database with a made-up SEC report: Oklahoma's Xzayvier Brown (0.81 share) Out moved
   v3 0.89 points; v4 stayed 0 because he had missed the previous game too (already priced); the rerun stored nothing.
+
+Board restyle (2026-12-12, `src/app/page.html`): each game is two lines (visitor, then home, with scores), a win-chance line for the home team (model dot, Kalshi bar, Vegas diamond, the model-Kalshi gap shaded), filter chips with counts (all, still to play, 5+ points apart, injury news), the home line under Vegas, and the two ratings-only models behind "Show the ratings-only models". Team conferences on the Teams tab come from this season's games (`CONF` in `src/app/view.ts`): CBBD's /teams list is years out of date for schools that moved.

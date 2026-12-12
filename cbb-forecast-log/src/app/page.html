@@ -4,8 +4,8 @@
 <title>Forecast Desk: Basketball</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d9622b'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3Cpath d='M6.5 16h19M16 6.5v19' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7}
-@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633}}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633;--s1:#3987e5;--s2:#d95926;--s3:#199e70}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
@@ -45,6 +45,35 @@ tr:hover>td{background:var(--soft)}
 .linkbtn{font:inherit;font-size:13px;background:none;border:0;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
 details.tgroup{border-bottom:1px solid var(--line)}details.tgroup>summary{cursor:pointer;padding:10px 2px;font-size:14px;font-weight:650}details.tgroup>summary .small{font-weight:400}
 a{color:var(--accent)}
+.lede{font-size:14px;color:var(--muted);margin:0 0 12px;max-width:85ch}
+.bhead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:8px}.bhead input{flex:1;min-width:150px}
+.chips{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--soft);border-radius:10px;padding:3px}
+.chip{font:inherit;font-size:13px;border:0;background:none;color:var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}.chip:hover{color:var(--ink)}
+.chip.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+.chip .ct{display:inline-block;min-width:18px;text-align:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;border-radius:999px;padding:0 5px;margin-left:2px;background:var(--line);color:var(--muted)}.chip.on .ct{background:var(--accent);color:#fff}
+.key{display:flex;gap:14px;font-size:12px;color:var(--muted)}.key span{display:inline-flex;align-items:center;gap:6px}.key .mk{position:static;transform:none;flex:none}.key .mk.v{transform:rotate(45deg)}
+table.bt{min-width:760px}table.bt td{vertical-align:middle;padding:9px 8px}table.bt th{padding:8px;font-size:12px}
+.bt td.g{min-width:290px;font-size:14px;padding-left:4px}.bt th:first-child{padding-left:4px}
+.mt{display:flex;gap:12px;align-items:center}.mt .st{width:60px;flex:none;white-space:nowrap;font-size:12px;color:var(--muted)}.mt .st .pill{margin-left:0}
+.tms{flex:1;min-width:0}.tmr{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:550}.tmr.w{font-weight:700}.tmr.l{color:var(--muted);font-weight:400}
+.tmr .sc{font-variant-numeric:tabular-nums}.tmr .at{color:var(--muted);font-weight:400;font-size:12px}
+.bt .trk{width:22%;min-width:150px}
+.track{position:relative;height:26px}
+.track::before{content:"";position:absolute;left:0;right:0;top:12px;height:2px;border-radius:2px;background:var(--line)}
+.track .mid{position:absolute;left:50%;top:7px;width:1px;height:12px;background:var(--muted);opacity:.5}
+.track .gap{position:absolute;top:10px;height:6px;min-width:2px;border-radius:3px;background:var(--muted);opacity:.3}
+.track .gap.pos{background:var(--ok);opacity:.5}.track .gap.neg{background:var(--bad);opacity:.45}
+.mk{position:absolute;top:13px;transform:translate(-50%,-50%);display:inline-block}
+.mk.m{width:12px;height:12px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
+.mk.k{width:4px;height:16px;border-radius:2px;background:var(--s2)}
+.mk.v{width:9px;height:9px;border:2px solid var(--s3);background:var(--card);transform:translate(-50%,-50%) rotate(45deg)}
+.bt td.edge{font-size:15px;font-weight:650;color:var(--muted)}.bt td.edge.pos{color:var(--ok)}.bt td.edge.neg{color:var(--bad)}
+.bt td.mdl{font-weight:650}.bt tr:last-child>td{border-bottom:0}
+.ctl{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+@media (max-width:600px){table.bt{min-width:0}table.bt tr:first-child{display:none}
+table.bt tr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}table.bt tr:last-child{border-bottom:0}
+table.bt td,table.bt td.n{border:0;padding:0;text-align:left;background:none}table.bt td.g,table.bt td.trk{grid-column:1/-1;min-width:0}.bt .trk{width:auto}
+.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}}
 .show-s{display:none}@media (max-width:600px){.hide-s{display:none}.show-s{display:block}th,td{padding:6px 4px}}
 </style></head>
 <body>
@@ -56,9 +85,11 @@ a{color:var(--accent)}
   <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px">
       <h2 style="margin:0" id="bd-title">Games</h2>
       <div class="row" style="margin:0"><button class="btn" id="bd-prev">&larr;</button><input type="date" id="bd-date"><button class="btn" id="bd-next">&rarr;</button><button class="btn" id="bd-today">Today</button></div></div>
-    <div class="small" id="bd-note"></div>
-    <div class="row" style="margin-top:10px"><input type="text" id="bd-q" placeholder="Filter team" style="flex:1;min-width:140px"><label><input type="checkbox" id="bd-edge"> Model and Kalshi 5+ points apart</label><label><input type="checkbox" id="bd-news"> Has injury news</label></div>
-    <div class="scroll" id="bd-table"></div></div>
+    <p class="lede" id="bd-note"></p>
+    <div class="bhead"><div class="chips" id="bd-chips" role="group" aria-label="Filter games"></div><input type="text" id="bd-q" placeholder="Search team">
+      <div class="key" aria-hidden="true"><span><i class="mk m"></i>Model</span><span><i class="mk k"></i>Kalshi</span><span><i class="mk v"></i>Vegas</span></div></div>
+    <div class="scroll" id="bd-table"></div>
+    <div class="ctl"><button class="linkbtn" id="bd-more"></button></div></div>
   <div id="gm"></div>
 </section>
 
@@ -127,26 +158,43 @@ var bd=null;
 function loadBoard(date){get('/cbb/api/board'+(date?'?date='+date:'')).then(function(d){bd=d;$('bd-date').value=d.date;renderBoard()})}
 function newsPct(x,base){if(x==null)return '—';var d=base==null?0:x-base;return '<span class="'+(Math.abs(d)<0.01?'':d>0?'pos':'neg')+'">'+pct(x)+'</span>'}
 function newsPills(n){var s='';if(n.out)s+='<span class="pill bad">'+n.out+' out</span>';if(n.doubtful)s+='<span class="pill warn">'+n.doubtful+' doubtful</span>';if(n.questionable)s+='<span class="pill warn">'+n.questionable+' ?</span>';return s}
-function renderBoard(){var d=bd,q=$('bd-q').value.toLowerCase(),oe=$('bd-edge').checked,on=$('bd-news').checked;
-  $('bd-title').textContent='Games, '+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
+var bdF='all',bdMore=false;try{bdF=localStorage.getItem('cbb-bd-f')||'all';bdMore=localStorage.getItem('cbb-bd-more')==='1'}catch(e){}
+function bdEdge(g){return g.model!=null&&g.kalshi!=null?g.model-g.kalshi:null}
+var BDF={all:function(){return true},open:function(g){return g.status!=='final'},edge:function(g){var e=bdEdge(g);return e!=null&&Math.abs(e)>=0.05},news:function(g){return !!(newsPills(g.home_news)||newsPills(g.away_news))}};
+// The home team's chance on one 0-100% line: model dot, Kalshi bar, Vegas diamond, the gap between model and Kalshi shaded.
+function track(g){var m=g.model,k=g.kalshi,v=g.vegas;if(m==null&&k==null&&v==null)return '';
+  var P=function(x){return (Math.round(x*1000)/10)+'%'},lab=[m==null?'':'Model '+pct(m),k==null?'':'Kalshi '+pct(k),v==null?'':'Vegas '+pct(v)].filter(Boolean).join(' · '),e=bdEdge(g);
+  var gap=e==null?'':'<i class="gap'+(Math.abs(e)<0.05?'':e>0?' pos':' neg')+'" style="left:'+P(Math.min(m,k))+';width:'+P(Math.abs(e))+'"></i>';
+  return '<div class="track" role="img" aria-label="'+esc(g.home)+': '+lab+'" title="'+esc(g.home)+' to win: '+lab+'"><i class="mid"></i>'+gap+(v==null?'':'<i class="mk v" style="left:'+P(v)+'"></i>')+(k==null?'':'<i class="mk k" style="left:'+P(k)+'"></i>')+(m==null?'':'<i class="mk m" style="left:'+P(m)+'"></i>')+'</div>'}
+function renderBoard(){var d=bd,q=$('bd-q').value.toLowerCase();
+  $('bd-title').textContent=new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'});
   var kinds={};d.games.forEach(function(g){if(g.kind)kinds[g.kind]=(kinds[g.kind]||0)+1});
-  $('bd-note').innerHTML=d.games.length?d.games.length+' games with a Kalshi market. Every percentage is the <b>home team\'s</b> chance to win (the team listed second). Model is this project\'s main forecast; Kalshi, Polymarket and Vegas are what the markets say. Hover any column heading for what it means.'+(kinds.manual?' <span class="pill warn">'+kinds.manual+' preview rows, not scored</span>':''):'No forecasts logged for this date.'+(d.first?' Logging started '+d.first+'.':'');
-  var rows=d.games.filter(function(g){var e=g.model!=null&&g.kalshi!=null?g.model-g.kalshi:null;
-    if(q&&(g.home+' '+g.away).toLowerCase().indexOf(q)<0)return false;
-    if(oe&&!(e!=null&&Math.abs(e)>=0.05))return false;
-    if(on&&!(newsPills(g.home_news)||newsPills(g.away_news)))return false;return true}).map(function(g){
-    var e=g.model!=null&&g.kalshi!=null?g.model-g.kalshi:null,fin=g.status==='final';
-    var res=fin?'<span class="b">'+g.away_points+'–'+g.home_points+'</span>':g.status==='in_progress'?'<span class="pill ok">live</span>':tm(g.start);
+  $('bd-note').innerHTML=d.games.length?d.games.length+' games with a Kalshi market. Every percentage is the <b>home team\'s</b> chance to win (the team on the second line). Click a game for the full picture.'+(kinds.manual?' <span class="pill warn">'+kinds.manual+' preview rows, not scored</span>':''):'No forecasts logged for this date.'+(d.first?' Logging started '+d.first+'.':'');
+  var cnt={};Object.keys(BDF).forEach(function(k){cnt[k]=d.games.filter(BDF[k]).length});
+  // A day with nothing behind the remembered filter opens on every game.
+  var f=cnt[bdF]?bdF:'all';
+  $('bd-chips').innerHTML=[['all','All games'],['open','Still to play'],['edge','5+ points apart'],['news','Injury news']].map(function(c){return '<button type="button" class="chip'+(c[0]===f?' on':'')+'" data-f="'+c[0]+'">'+c[1]+' <span class="ct">'+cnt[c[0]]+'</span></button>'}).join('');
+  [].forEach.call(document.querySelectorAll('#bd-chips .chip'),function(c){c.onclick=function(){bdF=c.dataset.f;try{localStorage.setItem('cbb-bd-f',bdF)}catch(e){}renderBoard()}});
+  var hasPoly=d.games.some(function(g){return g.poly!=null});
+  var rows=d.games.filter(function(g){return BDF[f](g)&&(!q||(g.home+' '+g.away).toLowerCase().indexOf(q)>=0)}).map(function(g){
+    var e=bdEdge(g),fin=g.status==='final',live=g.status==='in_progress',sc=(fin||live)&&g.home_points!=null;
+    var st=fin?'Final':live?'<span class="pill ok">live</span>':tm(g.start);
     var hw=fin&&g.home_points>g.away_points,aw=fin&&g.away_points>g.home_points;
-    return '<tr class="click" data-id="'+g.id+'"><td class="hide-s" style="white-space:nowrap">'+res+'</td><td><div class="small show-s">'+res+'</div><span class="'+(aw?'b':'')+'">'+esc(g.away)+'</span>'+newsPills(g.away_news)+(g.neutral?' vs ':' @ ')+'<span class="'+(hw?'b':'')+'">'+esc(g.home)+'</span>'+newsPills(g.home_news)+(g.kind==='manual'?'<span class="pill warn">preview</span>':'')+(g.voided?'<span class="pill">void</span>':'')+'</td>'+
-      '<td class="n b">'+pct(g.model)+'</td><td class="n">'+newsPct(g.news_model,g.model)+'</td><td class="n hide-s">'+pct(g.ratings)+'</td><td class="n hide-s">'+newsPct(g.news_ratings,g.ratings)+'</td><td class="n">'+pct(g.kalshi)+'</td><td class="n hide-s">'+pct(g.poly)+'</td><td class="n hide-s">'+pct(g.vegas)+'</td><td class="n hide-s">'+spread(g.spread)+'</td>'+
-      '<td class="n '+(e==null||Math.abs(e)<0.05?'':e>0?'pos':'neg')+'">'+(e==null?'—':(e>0?'+':'−')+Math.abs(Math.round(e*100)))+'</td></tr>'});
-  $('bd-table').innerHTML=table('<th class="hide-s">Tip / final</th><th>Away @ Home</th><th class="n">Model</th><th class="n" title="'+esc(d.news_model)+'">+News</th><th class="n hide-s">Ratings</th><th class="n hide-s" title="'+esc(d.news_ratings_model)+'">Ratings+News</th><th class="n">Kalshi</th><th class="n hide-s">Polymarket</th><th class="n hide-s">Vegas</th><th class="n hide-s">Home line</th><th class="n" title="Model minus Kalshi, in points of probability">Edge</th>',rows);
+    return '<tr class="click" data-id="'+g.id+'"><td class="g"><div class="mt"><div class="st">'+st+'</div><div class="tms">'+
+      '<div class="tmr'+(aw?' w':hw?' l':'')+'"><span>'+esc(g.away)+newsPills(g.away_news)+'</span><span class="sc">'+(sc?g.away_points:'')+'</span></div>'+
+      '<div class="tmr'+(hw?' w':aw?' l':'')+'"><span><span class="at">'+(g.neutral?'vs':'at')+'</span> '+esc(g.home)+newsPills(g.home_news)+(g.kind==='manual'?'<span class="pill warn">preview</span>':'')+(g.voided?'<span class="pill">void</span>':'')+'</span><span class="sc">'+(sc?g.home_points:'')+'</span></div></div></div></td>'+
+      '<td class="trk">'+track(g)+'</td><td class="n mdl" data-l="Model">'+pct(g.model)+'</td><td class="n" data-l="+News">'+newsPct(g.news_model,g.model)+'</td><td class="n" data-l="Kalshi">'+pct(g.kalshi)+'</td>'+(hasPoly?'<td class="n" data-l="Polymarket">'+pct(g.poly)+'</td>':'')+
+      '<td class="n" data-l="Vegas">'+pct(g.vegas)+(g.spread==null?'':'<div class="small">'+spread(g.spread)+'</div>')+'</td>'+
+      '<td class="n edge '+(e==null||Math.abs(e)<0.05?'':e>0?'pos':'neg')+'" data-l="Edge">'+(e==null?'—':(e>0?'+':'−')+Math.abs(Math.round(e*100)))+'</td>'+
+      (bdMore?'<td class="n" data-l="Ratings">'+pct(g.ratings)+'</td><td class="n" data-l="Ratings+News">'+newsPct(g.news_ratings,g.ratings)+'</td>':'')+'</tr>'});
+  $('bd-table').innerHTML=rows.length?'<table class="bt"><tr><th title="Visitor on the first line, home team on the second. Every percentage on the row is the home team\'s chance to win.">Game</th><th class="trk">Win chance</th><th class="n">Model</th><th class="n" title="'+esc(d.news_model)+'">+News</th><th class="n">Kalshi</th>'+(hasPoly?'<th class="n">Polymarket</th>':'')+'<th class="n" title="The sportsbook point spread turned into a win chance. Under it, the spread for the home team: negative means favored.">Vegas</th><th class="n" title="Model minus Kalshi, in points of probability">Edge</th>'+(bdMore?'<th class="n">Ratings</th><th class="n" title="'+esc(d.news_ratings_model)+'">Ratings+News</th>':'')+'</tr>'+rows.join('')+'</table>':'<div class="empty">'+(d.games.length?'No games match.':'Nothing yet.')+'</div>';
+  $('bd-more').textContent=bdMore?'Hide the ratings-only models':'Show the ratings-only models';
   [].forEach.call(document.querySelectorAll('#bd-table tr.click'),function(tr){tr.onclick=function(){loadGame(tr.dataset.id)}});
   $('bd-prev').disabled=!d.first||d.date<=d.first;$('bd-next').disabled=!d.last||d.date>=d.last}
+$('bd-more').onclick=function(){bdMore=!bdMore;try{localStorage.setItem('cbb-bd-more',bdMore?'1':'0')}catch(e){}renderBoard()};
 function shift(n){var t=new Date(Date.parse(bd.date+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);loadBoard(t)}
 $('bd-prev').onclick=function(){shift(-1)};$('bd-next').onclick=function(){shift(1)};$('bd-today').onclick=function(){loadBoard()};
-$('bd-date').onchange=function(){loadBoard(this.value)};$('bd-q').oninput=renderBoard;$('bd-edge').onchange=renderBoard;$('bd-news').onchange=renderBoard;
+$('bd-date').onchange=function(){loadBoard(this.value)};$('bd-q').oninput=renderBoard;
 
 function sideCard(s){var r=s.rating;
   var pl=s.players.map(function(p){return '<tr><td>'+esc(p.name)+' <span class="small">'+esc(p.pos)+'</span></td><td class="n">'+num(p.mpg)+'</td><td class="n">'+num(p.ppg)+'</td><td class="n hide-s">'+num(p.usage)+'</td><td class="n">'+num(p.porpag)+'</td></tr>'});
