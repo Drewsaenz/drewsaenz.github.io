@@ -4,8 +4,21 @@
     {
       "name": "share-preview",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/share-preview.js"],
+      "runtimeArgs": [
+        "scripts/share-preview.js"
+      ],
       "port": 3312
+    },
+    {
+      "name": "app-preview",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "APP_PORT=3311",
+        "npx",
+        "tsx",
+        "src/app/server.ts"
+      ],
+      "port": 3311
     }
   ]
 }

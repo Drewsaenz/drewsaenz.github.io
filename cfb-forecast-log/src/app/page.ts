@@ -48,17 +48,33 @@ pre{background:var(--soft);border-radius:8px;padding:10px;font-size:12px;max-hei
 .n.other{border-left:1px solid var(--line);padding-left:12px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.tile .v{font-size:20px;font-weight:650}
 iframe{display:block;width:100%;height:80vh;border:0;background:transparent}
+.lede{font-size:14px;color:var(--muted);margin:0 0 12px;max-width:70ch}
+tr:hover>td{background:var(--soft)}
+td.main,th.main{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+tr.dim>td{color:var(--muted)}td.when{white-space:nowrap}
+.glance{background:var(--soft);border-radius:12px;padding:14px 16px;margin:14px 0}
+.gl-head{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px}
+.vs{display:flex;justify-content:space-between;gap:12px;font-weight:650;font-size:15px;margin-bottom:6px}.vs .r{text-align:right}
+.split{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--line)}.split .a{background:var(--muted)}.split .b{background:var(--accent)}
+.gtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 10px}
+.gtile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}.gtile.lead{border-color:var(--accent)}
+.gtile .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.verdict{font-size:14px;margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;vertical-align:middle}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--card);color:var(--muted);padding:5px 10px;cursor:pointer}.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:16px 0 8px;font-size:13px;color:var(--muted)}
+@media (max-width:520px){.gtile{padding:8px}.gtile .v{font-size:19px}}
 </style></head>
 <body>
 <header><div class="bar"><div class="brand">Forecast Desk</div>
 <div class="sport"><a href="/" class="on">Football</a><a href="/cbb">Basketball</a></div>
-<nav><button data-tab="board" class="on">Board</button><button data-tab="games">Games</button><button data-tab="news">News</button><button data-tab="picks">Picks</button><button data-tab="health">Health &amp; actions</button></nav></div></header>
+<nav><button data-tab="board" class="on" title="This week at a glance: where the model disagrees with the market, and how it has done so far.">Board</button><button data-tab="games" title="One game at a time: what the model, the markets and the injury news said at each look.">Games</button><button data-tab="news" title="Who is out, doubtful or back, by team.">News</button><button data-tab="picks" title="What shows and writers picked, and how those picks turned out.">Picks</button><button data-tab="health" title="Whether the scheduled jobs are running, and buttons to run them by hand.">Health &amp; actions</button></nav></div></header>
 <main>
 <section id="tab-board"><iframe id="tracker" src="/tracker" title="Tracker page" scrolling="no"></iframe></section>
 
 <section id="tab-games" hidden>
   <div class="grid">
-    <div class="card"><h2 id="wk">Games</h2>
+    <div class="card"><h2 id="wk">Games</h2><p class="lede">Pick a game to see what the model, the markets and the injury news said.</p>
       <div class="row"><label><input type="checkbox" id="gsec"> SEC only</label><input type="text" id="gq" placeholder="Search team" style="flex:1;min-width:120px"></div>
       <div class="games" id="glist"></div></div>
     <div class="card" id="gdetail"><div class="empty">Pick a game.</div></div>
@@ -66,7 +82,7 @@ iframe{display:block;width:100%;height:80vh;border:0;background:transparent}
 </section>
 
 <section id="tab-news" hidden>
-  <div class="card"><h2>Injury and availability news</h2>
+  <div class="card"><h2>Injury and availability news</h2><p class="lede">Who is out, doubtful or back, pulled from conference reports, articles and shows. Open a team to read its items, newest first.</p>
     <div class="row"><select id="ndays"><option value="2">Last 2 days</option><option value="4" selected>Last 4 days</option><option value="7">Last 7 days</option></select>
       <label><input type="checkbox" id="nsec" checked> SEC only</label><input type="text" id="nq" placeholder="Filter team" style="flex:1;min-width:120px"></div>
     <div class="row" style="justify-content:space-between"><div class="small">Recaps of games already played are hidden. <span class="pill off">Official</span> = conference availability report.</div><div><button class="linkbtn" id="nopen">Expand all</button><button class="linkbtn" id="nclose">Collapse all</button></div></div>
@@ -75,7 +91,7 @@ iframe{display:block;width:100%;height:80vh;border:0;background:transparent}
 
 <section id="tab-picks" hidden>
   <div class="card"><h2>Picks scorecard</h2>
-    <div class="small">What shows and articles picked, graded after the games. Break-even against the spread is 52.4%. A record over a few dozen picks is noise. No model reads this.</div>
+    <p class="lede">What shows and writers picked, graded after the games. Against the spread, 52.4% is break-even, and a record over a few dozen picks is noise. The models do not use any of this.</p>
     <div class="row" style="margin-top:10px"><label><input type="checkbox" id="pmin" checked> Only sources with 10+ graded picks</label></div>
     <div id="pboard"></div>
     <h2 style="margin-top:18px">Recent picks</h2>
@@ -84,6 +100,7 @@ iframe{display:block;width:100%;height:80vh;border:0;background:transparent}
 </section>
 
 <section id="tab-health" hidden>
+  <p class="lede">Is everything running? Green means the last run worked. The buttons run the same commands the schedule does.</p>
   <div class="tiles" id="tiles"></div>
   <div class="card"><h2>Actions</h2><div class="small">The same commands you would run in Terminal. One at a time.</div>
     <div class="row" id="actions" style="margin-top:10px"></div><pre id="out" hidden></pre></div>
@@ -122,27 +139,47 @@ function ncdf(x){var t=1/(1+0.3275911*Math.abs(x)/Math.SQRT2),y=1-((((1.06140542
 function nq(p){p=Math.min(0.999,Math.max(0.001,p));var lo=-6,hi=6;for(var i=0;i<60;i++){var m=(lo+hi)/2;if(ncdf(m)<p)lo=m;else hi=m}return (lo+hi)/2}
 function fl(x){if(x==null)return '—';x=Math.round(x*2)/2;return x===0?'PK':(x>0?'+':'−')+Math.abs(x)}
 function line(p){return p==null?null:-13.5*nq(p)}
-function renderGame(d){var g=d.game,side=flip?g.away:g.home,f=function(p){return p==null?null:(flip?1-p:p)};var cell=function(p){return asLine?fl(line(f(p))):pct(f(p))},vline=function(s){return s.vegas_spread!=null?fl(flip?-s.vegas_spread:s.vegas_spread):cell(s.vegas)};
+var showAll=false;
+var KIND={tuesday:['Tuesday','The early look, Tuesday 7 AM, before most of the week’s news.'],report:['After injury report','Wednesday evening, right after the SEC’s first availability report.'],friday:['Friday','Friday evening, after most lineup news is out.'],pregame:['Pregame','About 90 minutes before kickoff. The last look.'],manual:['Manual check','Run by hand outside the schedule. Shown for reference, never scored.']};
+function shortM(m){return m.replace(/-(fused|anchor|blend|avail|qb)$/,'')}
+function gtile(label,val,sub,tip,lead){return '<div class="gtile'+(lead?' lead':'')+'" title="'+esc(tip)+'"><div class="small">'+label+'</div><div class="v">'+val+'</div><div class="small">'+sub+'</div></div>'}
+function renderGame(d){var g=d.game,side=flip?g.away:g.home,other=flip?g.home:g.away,f=function(p){return p==null?null:(flip?1-p:p)};var cell=function(p){return asLine?fl(line(f(p))):pct(f(p))},vline=function(s){return s.vegas_spread!=null?fl(flip?-s.vegas_spread:s.vegas_spread):cell(s.vegas)};
 var models=ORDER.filter(function(m){return d.snapshots.some(function(s){return s.model_version===m})});
 d.snapshots.forEach(function(s){if(models.indexOf(s.model_version)<0)models.push(s.model_version)});
-// Main model: v5.3, or v5.1 for games logged before v5.3 existed. Main first, then the two read models, then the rest.
+// Main model: v5.3, or v5.1 for games logged before v5.3 existed. Main first, then the two read models; the rest sit behind "Show older models".
 var mainM=models.indexOf('v5.3-fused')>=0?'v5.3-fused':'v5.1-fused';MAIN={};MAIN[mainM]=1;
 var lead=[mainM].concat(READ).filter(function(m){return models.indexOf(m)>=0});
-models=lead.concat(models.filter(function(m){return lead.indexOf(m)<0}));var firstOther=models[lead.length];
+var rest=models.filter(function(m){return lead.indexOf(m)<0});models=showAll?lead.concat(rest):lead;var firstOther=showAll?rest[0]:null;
 var snaps={};d.snapshots.forEach(function(s){var k=s.snapshot_kind+'|'+s.snapshot_utc;(snaps[k]=snaps[k]||{kind:s.snapshot_kind,at:s.snapshot_utc,m:{},kalshi:s.kalshi,poly:s.poly,vegas:s.vegas,vegas_spread:s.vegas_spread}).m[s.model_version]=s.home_prob});
 (d.spreads||[]).forEach(function(s){var k=s.snapshot_kind+'|'+s.snapshot_utc;(snaps[k]=snaps[k]||{kind:s.snapshot_kind,at:s.snapshot_utc,m:{},kalshi:null,vegas:null,vegas_spread:null}).m1=s.home_margin});
 var hasM1=(d.spreads||[]).length>0,m1cell=function(s){if(s.m1==null)return '—';var x=flip?s.m1:-s.m1;return asLine?fl(x):pct(ncdf(-x/13.5))};
 var hasPoly=d.snapshots.some(function(s){return s.poly!=null});
 var keys=Object.keys(snaps).sort(function(a,b){return snaps[a].at<snaps[b].at?-1:1});
-var head='<tr><th>Snapshot</th>'+models.map(function(m){return '<th class="n'+(MAIN[m]?' main':'')+(m===firstOther?' other':'')+'"'+(m===firstOther?' title="Logged, not read"':'')+'>'+esc(m.replace('-fused','').replace('-anchor','').replace('-blend','').replace('-avail','').replace('-qb',''))+'</th>'}).join('')+(hasM1?'<th class="n main" title="m1-margin: spread model trained on final scores">m1</th>':'')+'<th class="n">Kalshi</th>'+(hasPoly?'<th class="n">Polymarket</th>':'')+'<th class="n">Vegas</th></tr>';
-var body=keys.map(function(k){var s=snaps[k];return '<tr><td>'+esc(s.kind)+'<div class="small">'+t(s.at)+'</div></td>'+models.map(function(m){return '<td class="n'+(m===firstOther?' other':'')+(MAIN[m]?' main':'')+'">'+cell(s.m[m])+'</td>'}).join('')+(hasM1?'<td class="n main">'+m1cell(s)+'</td>':'')+'<td class="n">'+cell(s.kalshi)+'</td>'+(hasPoly?'<td class="n">'+cell(s.poly)+'</td>':'')+'<td class="n">'+(asLine?vline(s):pct(f(s.vegas)))+'</td></tr>'}).join('');
+// At a glance: the latest scheduled look (a manual check only when nothing else exists).
+var scored=keys.filter(function(k){return snaps[k].kind!=='manual'}),lk=(scored.length?scored:keys).slice(-1)[0],L=lk?snaps[lk]:null,glance='';
+if(L){var hm=L.m[mainM],mp=f(hm),kp=f(L.kalshi),vp=f(L.vegas),K=KIND[L.kind]||[L.kind,''];
+var gap=(hm!=null&&L.kalshi!=null)?Math.round((hm-L.kalshi)*100):null,ag=gap==null?0:Math.abs(gap);
+var verdict=hm==null?'The main model has no number for this look.':gap==null?'No Kalshi price at this look, so there is nothing to compare the model against.':ag<3?'The model and Kalshi agree'+(ag?' ('+ag+' point'+(ag===1?'':'s')+' apart).':' exactly.'):'The model gives <b>'+esc(gap>0?g.home:g.away)+'</b> '+ag+' points more chance than Kalshi does.';
+var fin='';if(g.completed&&g.home_points!=null&&g.home_points!==g.away_points){var hw=g.home_points>g.away_points,wp=hm==null?null:(hw?hm:1-hm);fin=' <b>'+esc(hw?g.home:g.away)+' won</b>'+(wp==null?'.':'; the model had them at '+pct(wp)+'.')}
+var vsub=L.vegas_spread!=null?esc(side)+' '+fl(flip?-L.vegas_spread:L.vegas_spread):'no line posted';
+glance='<div class="glance"><div class="gl-head">'+(g.completed?'Last look before the game':'Latest look')+' · '+esc(K[0])+', '+t(L.at)+'</div>'+
+(mp==null?'':'<div class="vs"><span>'+esc(other)+' '+pct(1-mp)+'</span><span class="r">'+esc(side)+' '+pct(mp)+'</span></div><div class="split" title="The main model’s win chance for each team."><span class="a" style="width:'+Math.round((1-mp)*100)+'%"></span><span class="b" style="width:'+Math.round(mp*100)+'%"></span></div>')+
+'<div class="gtiles">'+gtile('Model ('+esc(shortM(mainM))+')',pct(mp),'chance '+esc(side)+' wins','The main model: starts from the Vegas line, then moves a little for team ratings and fresh injury news.',true)+
+gtile('Kalshi',pct(kp),'prediction market','Kalshi, a prediction market. The price halfway between its buy and sell quotes, read as a win chance.')+
+gtile('Vegas',pct(vp),vsub,'The sportsbook point spread turned into a win chance. Negative spread means favored.')+'</div>'+
+'<p class="verdict">'+verdict+fin+'</p></div>'}
+var head='<tr><th>When</th>'+models.map(function(m){return '<th class="n'+(MAIN[m]?' main':'')+(m===firstOther?' other':'')+'">'+esc(shortM(m))+'</th>'}).join('')+(hasM1?'<th class="n">m1</th>':'')+'<th class="n">Kalshi</th>'+(hasPoly?'<th class="n">Polymarket</th>':'')+'<th class="n">Vegas</th></tr>';
+var body=keys.map(function(k){var s=snaps[k],K=KIND[s.kind]||[s.kind,''];return '<tr'+(s.kind==='manual'?' class="dim"':'')+'><td class="when" title="'+esc(K[1])+'">'+esc(K[0])+'<div class="small">'+t(s.at)+'</div></td>'+models.map(function(m){return '<td class="n'+(m===firstOther?' other':'')+(MAIN[m]?' main':'')+'">'+cell(s.m[m])+'</td>'}).join('')+(hasM1?'<td class="n">'+m1cell(s)+'</td>':'')+'<td class="n">'+cell(s.kalshi)+'</td>'+(hasPoly?'<td class="n">'+cell(s.poly)+'</td>':'')+'<td class="n">'+(asLine?vline(s):pct(f(s.vegas)))+'</td></tr>'}).join('');
 var result=g.completed&&g.home_points!=null?'<span class="pill">Final: '+esc(g.away)+' '+g.away_points+', '+esc(g.home)+' '+g.home_points+'</span>':'';
 var facts=[g.away,g.home].map(function(team){var fs=d.facts.filter(function(x){return x.team===team});
 return '<div class="team">'+esc(team)+'</div>'+(fs.length?'<div class="scroll"><table>'+fs.slice(0,25).map(factRow).join('')+'</table></div>':'<div class="empty">No availability news in the 10 days before kickoff.</div>')}).join('');
-document.getElementById('gdetail').innerHTML='<h2>'+esc(g.away)+' at '+esc(g.home)+(g.sec?'<span class="pill sec">SEC</span>':'')+'</h2><div class="small">'+t(g.kickoff_utc,{weekday:'long',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' '+result+'</div>'+
-'<div class="row" style="margin:12px 0 6px"><span class="small">'+(asLine?'Point spread for <b>'+esc(side)+'</b> (negative = favored) at each snapshot. Model and Kalshi columns are their win chances turned into points (sd 13.5); Vegas is the posted spread.':'Chance that <b>'+esc(side)+'</b> wins, at each snapshot.')+' Main model is '+esc(mainM.replace('-fused',''))+'; the columns after v1 are logged but not read.</span><span><button class="btn" id="asline">'+(asLine?'Show win %':'Show spreads')+'</button> <button class="btn" id="flip">Show '+esc(flip?g.home:g.away)+'</button></span></div>'+
-(keys.length?'<div class="scroll"><table>'+head+body+'</table></div>':'<div class="empty">No forecasts logged for this game yet.</div>')+'<h2 style="margin-top:18px">Availability news</h2>'+facts;
-document.getElementById('flip').addEventListener('click',function(){flip=!flip;renderGame(d)});document.getElementById('asline').addEventListener('click',function(){asLine=!asLine;renderGame(d)})}
+document.getElementById('gdetail').innerHTML='<h2>'+esc(g.away)+' at '+esc(g.home)+(g.sec?'<span class="pill sec">SEC</span>':'')+'</h2><div class="small">'+t(g.kickoff_utc,{weekday:'long',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' '+result+'</div>'+glance+
+'<h2 style="margin-top:18px">How it moved</h2><p class="lede">'+(asLine?'Point spread for <b>'+esc(side)+'</b> at each look; negative means favored. Model and Kalshi are win chances turned into points, Vegas is the posted spread.':'Chance that <b>'+esc(side)+'</b> wins, each time the forecast was logged. Rows are frozen when written.')+' Hover a heading for what it means.</p>'+
+'<div class="ctl"><span>Show <span class="seg"><button id="aspct"'+(asLine?'':' class="on"')+'>Win chance</button><button id="asline"'+(asLine?' class="on"':'')+'>Point spread</button></span></span><span>for <span class="seg"><button id="sidea"'+(flip?' class="on"':'')+'>'+esc(g.away)+'</button><button id="sideh"'+(flip?'':' class="on"')+'>'+esc(g.home)+'</button></span></span>'+
+(rest.length?'<button class="linkbtn" id="allm" title="Earlier and experimental model versions. They keep logging for comparison but are not the ones to read.">'+(showAll?'Hide older models':'Show '+rest.length+' older model'+(rest.length===1?'':'s'))+'</button>':'')+'</div>'+
+(keys.length?'<div class="scroll"><table>'+head+body+'</table></div>':'<div class="empty">No forecasts logged for this game yet.</div>')+'<h2 style="margin-top:18px">Availability news</h2><p class="lede">Injury and lineup items for both teams from the 10 days before kickoff.</p>'+facts;
+function on(id,fn){var el=document.getElementById(id);if(el)el.addEventListener('click',function(){fn();renderGame(d)})}
+on('aspct',function(){asLine=false});on('asline',function(){asLine=true});on('sidea',function(){flip=true});on('sideh',function(){flip=false});on('allm',function(){showAll=!showAll})}
 function factRow(x){var st=x.status==='out'?'bad':(x.status==='doubtful'||x.status==='questionable'||x.status==='limited')?'warn':'';
 return '<tr><td style="white-space:nowrap">'+esc(x.player||'(group)')+'<div class="small">'+esc(x.position||'')+'</div></td><td><span class="pill '+st+'">'+esc(x.status)+'</span>'+(x.official?'<span class="pill off">Official</span>':'')+'</td><td>'+esc(x.detail||'')+'<div class="small">'+esc(x.source||'')+' · '+t(x.as_of)+'</div></td></tr>'}
 

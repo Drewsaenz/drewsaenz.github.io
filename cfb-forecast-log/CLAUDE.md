@@ -535,6 +535,10 @@ game's availability news), News (facts by team, recaps hidden, SEC filter), Heal
 data/jobs.log, caffeinate and cron checks, counts). Its only actions are the fixed npm/git commands in `ACTIONS`
 (preview = ratings + snapshot:manual + tracker; grade = resolve + tracker; tracker; git pull --ff-only), one at
 a time, POSTs from other origins refused, and only for the owner (see Data feed: view-only sharing). It writes nothing itself and has no order or Kalshi-auth code.
+Plain-language help (2026-12-12, `src/app/help.ts`): the server adds one glossary and a small script to the football page, the basketball page
+and the embedded tracker, so every matching column heading, tile label and status pill explains itself on hover, focus or tap. New column or
+pill: add its words to the glossary. Game pages open with an at-a-glance summary of the latest scheduled look (model, Kalshi, Vegas, and one
+sentence on whether they agree); older football models sit behind "Show older models". The public tracker page is not touched.
 Football / Basketball switch in the header (2026-12-12): `/cbb` is the college basketball screen, read-only views of `../cbb-forecast-log/data/cbb.db`
 (page and queries live in that project's `src/app/`; see its CLAUDE.md). `CBB_DB_PATH` overrides the file.
 Phone access: Tailscale on the Mac and phone, then `tailscale serve --bg 3300` publishes it inside the tailnet

@@ -18,6 +18,7 @@ import { buildFeed } from '../feed';
 import { DATA_DIR, REPORTS_DIR } from '../paths';
 import { currentBoardWeek, gameDetail, gamesForWeek, health, picksView, recentNews } from './data';
 import { APP_HTML } from './page';
+import { withHelp } from './help';
 
 const JOBS_LOG = path.join(DATA_DIR, 'jobs.log');
 
@@ -144,8 +145,8 @@ export function createServer(owners: string[] = ownersFromEnv()): http.Server {
         if (!FEED_FILES.has(name)) return json(res, { error: 'unknown feed file', files: [...FEED_FILES] }, 404);
         return json(res, buildFeed(db, { includePrivate: true })[name]);
       }
-      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, APP_HTML, 'text/html');
-      if (req.method === 'GET' && (url.pathname === '/cbb' || url.pathname === '/cbb/')) return send(res, 200, cbbPage(), 'text/html');
+      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, withHelp(APP_HTML, 'cfb'), 'text/html');
+      if (req.method === 'GET' && (url.pathname === '/cbb' || url.pathname === '/cbb/')) return send(res, 200, withHelp(cbbPage(), 'cbb'), 'text/html');
       if (req.method === 'GET' && url.pathname.startsWith('/cbb/api/')) {
         const c = cbbDb();
         if (!c) return json(res, { error: 'cbb-forecast-log has no database yet' }, 503);
@@ -154,7 +155,7 @@ export function createServer(owners: string[] = ownersFromEnv()): http.Server {
       }
       if (req.method === 'GET' && url.pathname === '/tracker') {
         const file = path.join(REPORTS_DIR, 'tracker.html');
-        return fs.existsSync(file) ? send(res, 200, fs.readFileSync(file, 'utf8'), 'text/html') : send(res, 404, 'Run "Rebuild the tracker page" first.', 'text/plain');
+        return fs.existsSync(file) ? send(res, 200, withHelp(fs.readFileSync(file, 'utf8'), 'cfb'), 'text/html') : send(res, 404, 'Run "Rebuild the tracker page" first.', 'text/plain');
       }
       if (req.method === 'GET' && url.pathname === '/api/games') {
         const wk = url.searchParams.get('week') ? { season: Number(url.searchParams.get('season') ?? new Date().getFullYear()), week: Number(url.searchParams.get('week')) } : currentBoardWeek(db);
