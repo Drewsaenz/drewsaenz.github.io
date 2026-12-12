@@ -155,6 +155,7 @@ export function picksView(db: Db, days: number, now = new Date()) {
     total: leaderboard(all, () => 'All sources')[0] ?? null,
     collections: leaderboard(all, (p) => p.collection ?? 'unknown'),
     channels: leaderboard(all),
+    latest: all.reduce<string | null>((m, p) => (m === null || p.as_of > m ? p.as_of : m), null),
     recent: all
       .filter((p) => p.as_of >= since)
       .slice(0, 400)

@@ -92,6 +92,15 @@ details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;c
 .nsum{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.nsum .pill{margin-left:0}
 @media (max-width:600px){.pl{grid-template-columns:1fr}}
 .pill.ok{background:var(--ok);color:#fff}
+#ptiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.rt{position:relative;display:inline-block;width:130px;height:16px;vertical-align:middle}
+.rt:before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:var(--line);border-radius:1px}
+.rt u{position:absolute;top:6px;height:4px;border-radius:2px;background:var(--muted);opacity:.45}
+.rt b{position:absolute;top:1px;width:2px;height:14px;margin-left:-1px;background:var(--ink);opacity:.55}
+.rt i{position:absolute;top:3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
+.rt.thin i{background:var(--muted)}
+table.pk td,table.pk th{white-space:nowrap}table.pk tr.grp td{background:var(--soft);font-weight:600}
+table.pk .pc{display:inline-block;min-width:38px;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;margin-right:6px}
 @media (max-width:520px){.gtile{padding:8px}.gtile .v{font-size:19px}.hero .tn{font-size:17px}.hero .pts{font-size:26px}.hero{gap:8px}}
 </style></head>
 <body>
@@ -120,11 +129,14 @@ details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;c
 
 <section id="tab-picks" hidden>
   <div class="card"><h2>Picks scorecard</h2>
-    <p class="lede">What shows and writers picked, graded after the games. Against the spread, 52.4% is break-even, and a record over a few dozen picks is noise. The models do not use any of this.</p>
-    <div class="row" style="margin-top:10px"><label><input type="checkbox" id="pmin" checked> Only sources with 10+ graded picks</label></div>
-    <div id="pboard"></div>
-    <h2 style="margin-top:18px">Recent picks</h2>
-    <div class="row"><select id="pdays"><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select><input type="text" id="pq" placeholder="Filter team or source" style="flex:1;min-width:120px"></div>
+    <p class="lede">What shows and writers picked, graded after the games. Against the spread, a source has to win 52.4% just to break even. The models do not use any of this.</p>
+    <div class="tiles" id="ptiles" style="margin-top:12px"></div>
+    <div class="row" style="justify-content:space-between"><div class="chips" id="psort" role="group" aria-label="Order sources by"></div><label><input type="checkbox" id="pmin" checked> Only sources with 10+ graded picks</label></div>
+    <div class="key" id="pkey"></div>
+    <div id="pboard"></div></div>
+  <div class="card"><h2>Recent picks</h2>
+    <div class="row"><select id="pdays" aria-label="Window"><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="60">Last 60 days</option></select><input type="text" id="pq" placeholder="Filter team or source" style="flex:1;min-width:120px"></div>
+    <div class="row"><div class="chips" id="pchips" role="group" aria-label="Filter by result"></div></div>
     <div id="plist"></div></div>
 </section>
 
@@ -281,18 +293,48 @@ document.getElementById('ndays').addEventListener('change',loadNews);document.ge
 // picks
 function rec3(r){var n=r.w+r.l+r.p;return n?r.w+'-'+r.l+(r.p?'-'+r.p:''):'—'}
 function rate(r){return r.w+r.l?Math.round(100*r.w/(r.w+r.l))+'%':''}
-function loadPicks(){get('/api/picks?days='+document.getElementById('pdays').value).then(function(d){window._picks=d;renderPicks()})}
-function renderPicks(){var d=window._picks;if(!d)return;var min=document.getElementById('pmin').checked?10:1;
-var head='<tr><th>Source</th><th>Graded</th><th>Against the spread</th><th>Straight up</th><th>Underdogs (won)</th><th>Totals</th><th>Leans</th><th>Set aside</th></tr>';
-function line(r,bold){return '<tr><td>'+(bold?'<b>'+esc(r.source)+'</b>':esc(r.source))+'</td><td>'+r.graded+'</td><td>'+rec3(r.ats)+' <span class="small">'+rate(r.ats)+'</span></td><td>'+rec3(r.su)+' <span class="small">'+rate(r.su)+'</span></td><td>'+(r.dogs.n?r.dogs.n+' ('+r.dogs.w+')':'—')+'</td><td>'+rec3(r.total)+'</td><td>'+rec3(r.lean)+'</td><td class="small">'+(r.conflicted+r.unmatched)+'</td></tr>'}
-var rows=(d.total?line(d.total,true):'')+d.collections.map(function(r){return line(r,true)}).join('')+d.channels.filter(function(r){return r.graded>=min}).map(function(r){return line(r,false)}).join('');
-document.getElementById('pboard').innerHTML=d.total?'<div class="scroll"><table>'+head+rows+'</table></div>':'<div class="empty">No picks stored yet.</div>';
+var BE=52.4,pSort='n',pRes='all',pFrom=null;
+function pctOf(r){return r.w+r.l?100*r.w/(r.w+r.l):null}
+// Range the true win rate plausibly sits in, given this many picks (95% Wilson interval).
+function wilson(w,n){if(!n)return null;var z=1.96,p=w/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return[100*(c-h),100*(c+h)]}
+function rpos(p){return(Math.max(20,Math.min(80,p))-20)/60*100}
+function rtrack(r){var n=r.w+r.l,p=pctOf(r);if(p==null)return '';var ci=wilson(r.w,n);
+return '<span class="rt'+(n<30?' thin':'')+'" title="'+r.w+' of '+n+' won, '+p.toFixed(1)+'%. With this many picks the true rate could be anywhere from '+Math.round(ci[0])+'% to '+Math.round(ci[1])+'%. Break-even is '+BE+'%."><u style="left:'+rpos(ci[0])+'%;width:'+(rpos(ci[1])-rpos(ci[0]))+'%"></u><b style="left:'+rpos(BE)+'%"></b><i style="left:'+rpos(p)+'%"></i></span>'}
+function ptile(label,r,sub,tip,lead){var p=pctOf(r);return '<div class="gtile'+(lead?' lead':'')+'" title="'+esc(tip)+'"><div class="small">'+label+'</div><div class="v">'+(p==null?'—':p.toFixed(1)+'%')+'</div><div class="small">'+rec3(r)+(sub?' · '+sub:'')+'</div></div>'}
+function loadPicks(days){get('/api/picks?days='+(days||document.getElementById('pdays').value)).then(function(d){window._picks=d;renderPicks()})}
+function renderPicks(){var d=window._picks;if(!d)return;var min=document.getElementById('pmin').checked?10:1,T=d.total;
+if(!T){document.getElementById('ptiles').innerHTML='';document.getElementById('pkey').innerHTML='';document.getElementById('psort').innerHTML='';document.getElementById('pboard').innerHTML='<div class="empty">No picks stored yet.</div>';document.getElementById('pchips').innerHTML='';document.getElementById('plist').innerHTML='';return}
+var dg={w:T.dogs.w,l:T.dogs.n-T.dogs.w,p:0};
+document.getElementById('ptiles').innerHTML=ptile('Against the spread',T.ats,'break-even '+BE+'%','Picks of a team to cover the point spread, all sources together. Winning '+BE+'% is break-even at standard odds.',true)+
+ptile('Straight up',T.su,'picking winners','Picks of a team to win the game, with no spread. Mostly favorites, so a high rate here means little.')+
+ptile('Underdogs to win',dg,'straight up','Straight-up picks of the team Vegas had as the underdog, and how many won.')+
+ptile('Totals',T.total,'over or under','Picks on the combined score going over or under a stated number.')+
+'<div class="gtile" title="Picks with a result. Set aside: a show picked both sides of a game, or the pick could not be matched to a game."><div class="small">Graded picks</div><div class="v">'+T.graded.toLocaleString('en-US')+'</div><div class="small">of '+T.picks.toLocaleString('en-US')+' stored · '+(T.conflicted+T.unmatched)+' set aside</div></div>';
+document.getElementById('psort').innerHTML=[['n','Most picks'],['ats','Best against the spread']].map(function(c){return '<button type="button" class="chip'+(c[0]===pSort?' on':'')+'" data-f="'+c[0]+'"'+(c[0]==='ats'?' title="Sources with at least 10 picks against the spread, best win rate first."':'')+'>'+c[1]+'</button>'}).join('');
+[].forEach.call(document.querySelectorAll('#psort .chip'),function(b){b.onclick=function(){pSort=b.dataset.f;renderPicks()}});
+document.getElementById('pkey').innerHTML='<span><span class="rt" style="width:60px"><u style="left:15%;width:70%"></u><i style="left:50%"></i></span> win rate against the spread, with the range it could really be</span><span><span class="rt" style="width:14px"><b style="left:50%"></b></span> break-even, '+BE+'%</span><span><span class="rt thin" style="width:14px"><i style="left:50%"></i></span> fewer than 30 picks</span>';
+var head='<tr><th>Source</th><th title="Record on picks of a team to cover the spread. Break-even is '+BE+'%.">Against the spread</th><th title="Scale runs from 20% to 80%. The dot is the win rate; the bar is the range the true rate could be in with this many picks; the line is break-even.">20% to 80%</th><th>Straight up</th><th title="Straight-up picks of the Vegas underdog, and how many won.">Underdogs (won)</th><th>Totals</th><th>Leans</th><th class="n">Graded</th><th class="n" title="Picks not graded: a show picked both sides, or no game matched.">Set aside</th></tr>';
+function line(r,grp){var p=pctOf(r.ats),ps=pctOf(r.su);return '<tr'+(grp?' class="grp"':'')+'><td>'+esc(r.source)+'</td><td><span class="pc">'+(p==null?'':Math.round(p)+'%')+'</span>'+rec3(r.ats)+'</td><td>'+rtrack(r.ats)+'</td><td><span class="pc">'+(ps==null?'':Math.round(ps)+'%')+'</span>'+rec3(r.su)+'</td><td>'+(r.dogs.n?r.dogs.n+' ('+r.dogs.w+')':'—')+'</td><td>'+rec3(r.total)+'</td><td>'+rec3(r.lean)+'</td><td class="n">'+r.graded+'</td><td class="n small">'+(r.conflicted+r.unmatched)+'</td></tr>'}
+var ch=d.channels.filter(function(r){return r.graded>=min});
+if(pSort==='ats')ch=ch.filter(function(r){return r.ats.w+r.ats.l>=10}).sort(function(a,b){return pctOf(b.ats)-pctOf(a.ats)||(b.ats.w+b.ats.l)-(a.ats.w+a.ats.l)});
+var names={'rss news':'Articles','national':'National shows','otf':'Texas shows'};
+var rows=line(T,true)+d.collections.map(function(r){return line({source:names[r.source]||r.source,ats:r.ats,su:r.su,dogs:r.dogs,total:r.total,lean:r.lean,graded:r.graded,conflicted:r.conflicted,unmatched:r.unmatched},true)}).join('')+ch.map(function(r){return line(r,false)}).join('');
+document.getElementById('pboard').innerHTML='<div class="scroll"><table class="pk">'+head+rows+'</table></div>';
 var q=document.getElementById('pq').value.toLowerCase();
-var recent=d.recent.filter(function(x){return!q||[x.team,x.opponent,x.source,x.host].join(' ').toLowerCase().indexOf(q)>=0});
-document.getElementById('plist').innerHTML=recent.length?'<div class="scroll"><table>'+recent.slice(0,150).map(function(x){
-var g=x.conflicted?'<span class="pill">both sides</span>':x.grade==='win'?'<span class="pill off">won</span>':x.grade==='loss'?'<span class="pill bad">lost</span>':x.grade==='push'?'<span class="pill">push</span>':'<span class="pill warn">'+esc(x.ungraded||'pending')+'</span>';
-return '<tr><td style="white-space:nowrap">'+esc(x.team||'?')+' <span class="small">vs '+esc(x.opponent||'?')+'</span><div class="small">'+esc(x.kind.replace(/_/g,' '))+(x.line==null?'':' '+(x.kind==='spread'&&x.line>0?'+':'')+x.line)+'</div></td><td>'+g+'</td><td>'+esc(x.quote||'')+'<div class="small">'+esc(x.source||'')+(x.host?' · '+esc(x.host):'')+' · '+t(x.as_of)+'</div></td></tr>'}).join('')+'</table></div>':'<div class="empty">No picks in this window.</div>'}
-document.getElementById('pdays').addEventListener('change',loadPicks);document.getElementById('pmin').addEventListener('change',renderPicks);document.getElementById('pq').addEventListener('input',renderPicks);
+function res(x){return x.conflicted?'aside':x.grade==='win'?'won':x.grade==='loss'?'lost':x.grade==='push'?'push':'open'}
+var recent=d.recent.filter(function(x){return(!pFrom||x.as_of>=pFrom)&&(!q||[x.team,x.opponent,x.source,x.host].join(' ').toLowerCase().indexOf(q)>=0)});
+var ct={all:recent.length,won:0,lost:0,open:0};recent.forEach(function(x){var k=res(x);if(ct[k]!=null)ct[k]++});
+document.getElementById('pchips').innerHTML=recent.length?[['all','All'],['won','Won'],['lost','Lost'],['open','Not graded']].map(function(c){return '<button type="button" class="chip'+(c[0]===pRes?' on':'')+'" data-f="'+c[0]+'">'+c[1]+' <span class="ct">'+ct[c[0]]+'</span></button>'}).join(''):'';
+[].forEach.call(document.querySelectorAll('#pchips .chip'),function(b){b.onclick=function(){pRes=b.dataset.f;renderPicks()}});
+var show=recent.filter(function(x){return pRes==='all'||res(x)===pRes});
+var el=document.getElementById('plist');
+if(!show.length){var back=d.latest?Math.ceil((Date.now()-Date.parse(d.latest))/86400000)+7:0;
+el.innerHTML='<div class="empty">'+(recent.length?'No picks with that result in this window.':'No picks in this window.'+(d.latest&&!q?' The latest stored pick is from '+t(d.latest,{month:'short',day:'numeric'})+'; picks are pulled from shows only when that job is run by hand. <button class="linkbtn" id="plast">Show the last week of stored picks</button>':''))+'</div>';
+var lb=document.getElementById('plast');if(lb)lb.onclick=function(){pFrom=new Date(Date.parse(d.latest)-7*86400000).toISOString();loadPicks(back)};return}
+el.innerHTML=(pFrom?'<div class="small" style="margin-top:8px">Showing the last week of stored picks, '+t(pFrom,{month:'short',day:'numeric'})+' to '+t(d.latest,{month:'short',day:'numeric'})+'.</div>':'')+show.slice(0,150).map(function(x){var k=res(x);
+var g=k==='aside'?'<span class="pill" title="The same episode picked both sides of this game, so neither pick is graded.">both sides</span>':k==='won'?'<span class="pill ok">won</span>':k==='lost'?'<span class="pill bad">lost</span>':k==='push'?'<span class="pill">push</span>':'<span class="pill warn">'+esc(x.ungraded||'pending')+'</span>';
+return '<div class="pl"><div class="who">'+esc(x.team||'?')+' <span class="small">vs '+esc(x.opponent||'?')+'</span><div class="tags">'+g+'<span class="small" style="margin-left:6px">'+esc(x.kind.replace(/_/g,' '))+(x.line==null?'':' '+(x.kind==='spread'&&x.line>0?'+':'')+x.line)+'</span></div></div><div class="what">'+esc(x.quote||'')+'<div class="small">'+esc(x.source||'')+(x.host?' · '+esc(x.host):'')+' · '+t(x.as_of,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</div></div></div>'}).join('')+(show.length>150?'<div class="small" style="margin-top:8px">First 150 of '+show.length+' shown. Filter to narrow it.</div>':'')}
+document.getElementById('pdays').addEventListener('change',function(){pFrom=null;loadPicks()});document.getElementById('pmin').addEventListener('change',renderPicks);document.getElementById('pq').addEventListener('input',renderPicks);
 
 // health and actions
 var poll=null;
