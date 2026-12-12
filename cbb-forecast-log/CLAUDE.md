@@ -24,10 +24,11 @@ tracker, publish. Phase 2 designs need Drew's OK first, as in the CFB project.
 
 ## Source: CollegeBasketballData (api.collegebasketballdata.com)
 
-- Auth `Authorization: Bearer $CBBD_API_KEY` (falls back to `CFBD_API_KEY`). Endpoint list and response shapes come
+- Auth `Authorization: Bearer $CBBD_API_KEY`, else `CFBD_API_KEY`: the same key works for both sites (one Patreon
+  membership, one key, one allowance; CBBD's email of 2026-12-11). Tier 3 adds daily ratings history for 2014-2026. Endpoint list and response shapes come
   from the official client (`npm view cbbd`, 1.32.1); `src/cbbd.ts` validates the fields we break out and keeps each
   whole row as `raw` JSON, so nothing the API returns is lost.
-- Seasons are numbered by the year they end (2025-26 = 2026). `checkSeason` fails loud if the feed disagrees.
+- Seasons are numbered by the year they end (2025-26 = 2026; the season under way in Dec 2026 is **2027**). `checkSeason` fails loud if the feed disagrees.
 - Date-range endpoints (`/games`, `/games/teams`, `/games/players`, `/lines`) are pulled in 3-day windows (players: 1 day).
   The API's row cap is undocumented: a response of `SPLIT_AT` (1000) rows or more is split in half and refetched.
 - Windows that ended 3+ days ago are final: cached in `data/cache/cbbd/` and recorded in `sync_done`, never fetched again.
@@ -43,9 +44,9 @@ tracker, publish. Phase 2 designs need Drew's OK first, as in the CFB project.
 | Command | Calls | Does |
 |---|---|---|
 | `npm run info` | 1 | Key check: tier, products, calls used/left this month, reset date |
-| `npm run backfill -- --season 2025 [--players]` | ~180 (+~165 with players) | One season: teams, games, team box scores, lines, season stats, rankings, end-of-season ratings. Resumable |
+| `npm run backfill -- --season 2027 [--players]` | ~180 (+~165 with players) | One season: teams, games, team box scores, lines, season stats, rankings, end-of-season ratings. Resumable |
 | `npm run backfill -- --from 2021 --to 2025` | ~900 | Several seasons |
-| `npm run ratings:history [-- --season 2026]` | 1/day of season | Daily point-in-time ratings since Nov 1 |
+| `npm run ratings:history [-- --season 2027]` | 1/day of season | Daily point-in-time ratings since Nov 1 |
 | `npm run daily [-- --players]` | ~16 (+2) | Cron: games -3..+7 days, box scores, lines, today's ratings; player season stats Mondays |
 | `npm run status` | 0 | What is stored, by season |
 
