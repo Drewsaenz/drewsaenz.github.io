@@ -38,7 +38,22 @@ export interface HistoryWeek {
   models: Record<string, number | null>;
 }
 
+/** One forecaster against Kalshi on the same games. gap > 0: ahead of Kalshi (lower Brier). lo/hi: 95% range of that gap. */
+export interface VersusRow {
+  name: string;
+  kind: 'main' | 'read' | 'other' | 'vegas';
+  n: number;
+  from: string;
+  brier: number;
+  kalshi: number;
+  gap: number;
+  lo: number;
+  hi: number;
+}
+
 export interface ResultsView {
+  /** Every model (and the Vegas line) against Kalshi on the games it logged; absent in older callers and tests. */
+  versus?: VersusRow[];
   /** The by-week chart over every graded week (all focus models); absent in older callers and tests. */
   history?: { models: string[]; weeks: HistoryWeek[]; focus?: string[] };
   modelVersion: string;
@@ -96,7 +111,45 @@ export function collectResults(db: Db, cfg: ScoringConfig): ResultsView | null {
     if (fa >= 0 || fb >= 0) return (fa < 0 ? 99 : fa) - (fb < 0 ? 99 : fb);
     return firstWeek.get(a)!.localeCompare(firstWeek.get(b)!) || a.localeCompare(b);
   });
-  return { ...view, history: { ...buildHistory(onePerGame(all), models), focus: models.filter((m) => focus.includes(m)) } };
+  const one = onePerGame(all);
+  return { ...view, versus: buildVersus(one, models, top.model_version, focus), history: { ...buildHistory(one, models), focus: models.filter((m) => focus.includes(m)) } };
+}
+
+/** Mean paired difference in squared error, b minus a (positive: a is the better forecaster), with a 95% range. */
+function paired(ps: { a: number; b: number; y: number }[]) {
+  const n = ps.length;
+  const d = ps.map((x) => (x.b - x.y) ** 2 - (x.a - x.y) ** 2);
+  const gap = d.reduce((t, x) => t + x, 0) / n;
+  const se = n > 1 ? Math.sqrt(d.reduce((t, x) => t + (x - gap) ** 2, 0) / (n - 1) / n) : 0;
+  return {
+    n,
+    gap,
+    lo: gap - 1.96 * se,
+    hi: gap + 1.96 * se,
+    brier: ps.reduce((t, x) => t + (x.a - x.y) ** 2, 0) / n,
+    kalshi: ps.reduce((t, x) => t + (x.b - x.y) ** 2, 0) / n,
+  };
+}
+
+/**
+ * Each model against Kalshi on the games that model logged (one market per game, rows with a Kalshi price),
+ * so a model added mid-season is not compared with a season it never saw. The Vegas line gets the same
+ * treatment over every graded game. Order: main model, the other read models, Vegas, the rest.
+ */
+export function buildVersus(rows: ResultRow[], models: string[], main: string, focus: string[]): VersusRow[] {
+  const priced = rows.filter((r) => r.market_mid !== null);
+  const out: VersusRow[] = [];
+  for (const m of models) {
+    const mr = priced.filter((r) => r.model_version === m);
+    if (mr.length === 0) continue;
+    out.push({ name: m, kind: m === main ? 'main' : focus.includes(m) ? 'read' : 'other', from: `Wk ${mr[0].week}`, ...paired(mr.map((r) => ({ a: r.my_prob, b: r.market_mid!, y: r.outcome! }))) });
+  }
+  const games = new Map<number, ResultRow>();
+  for (const r of priced) if (r.vegas_prob !== null && !games.has(r.game_id)) games.set(r.game_id, r);
+  const g = [...games.values()];
+  if (g.length > 0) out.push({ name: 'Vegas line', kind: 'vegas', from: `Wk ${g[0].week}`, ...paired(g.map((r) => ({ a: r.vegas_prob!, b: r.market_mid!, y: r.outcome! }))) });
+  const rank = { main: 0, read: 1, vegas: 2, other: 3 };
+  return out.map((v, i) => ({ v, i })).sort((a, b) => rank[a.v.kind] - rank[b.v.kind] || a.i - b.i).map((x) => x.v);
 }
 
 /**
@@ -262,11 +315,13 @@ function calibrationChart(bins: CalibrationBin[]): string {
     )
     .join('');
   const diag = `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" class="ref"/>`;
+  const maxN = Math.max(1, ...bins.map((b) => b.n));
   const dots = bins
     .filter((b) => b.n > 0)
     .map((b) => {
+      const rad = (3 + 5 * Math.sqrt(b.n / maxN)).toFixed(1);
       const tip = `Model said ${(b.lo * 100).toFixed(0)}–${(b.hi * 100).toFixed(0)}%\nAverage forecast ${pct(b.predicted)}\nActually won ${pct(b.observed)}\n${b.n} picks`;
-      return `<circle cx="${x(b.predicted!)}" cy="${y(b.observed!)}" r="5" fill="var(--s1)" class="ring"/><circle cx="${x(b.predicted!)}" cy="${y(b.observed!)}" r="12" class="hitc" data-tip="${esc(tip)}"/>`;
+      return `<circle cx="${x(b.predicted!)}" cy="${y(b.observed!)}" r="${rad}" fill="var(--s1)" class="ring"/><circle cx="${x(b.predicted!)}" cy="${y(b.observed!)}" r="12" class="hitc" data-tip="${esc(tip)}"/>`;
     })
     .join('');
   return `<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="Calibration: forecast vs actual win rate" class="chart calib">${grid}${diag}${dots}<text x="${x(0.5)}" y="${S - 2}" class="tick" text-anchor="middle">Model's forecast</text><text transform="translate(10 ${y(0.5)}) rotate(-90)" class="tick" text-anchor="middle">Actually won</text></svg>`;
@@ -280,6 +335,38 @@ const table = (head: string[], body: string[][]) =>
     .map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`)
     .join('')}</tbody></table></details>`;
 
+const short = (m: string) => m.replace(/-(fused|anchor|blend|avail|qb)$/, '');
+const signed = (x: number, d = 3) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(d)}`;
+const ahead = (x: number | null) => (x === null ? '' : Math.abs(x) < 0.0005 ? 'level with the model' : x > 0 ? `model ahead by ${x.toFixed(3)}` : `model behind by ${(-x).toFixed(3)}`);
+
+function versusRows(rows: VersusRow[], ext: number): string {
+  const pos = (x: number) => Math.min(100, Math.max(0, 50 + (x / ext) * 50));
+  return rows
+    .map((v) => {
+      const call = v.lo > 0 ? 'ahead' : v.hi < 0 ? 'behind' : 'too close to call';
+      const who = v.kind === 'vegas' ? 'Vegas' : short(v.name);
+      const tip = `${who} on ${v.n} games\n${who} Brier ${v.brier.toFixed(4)}\nKalshi Brier ${v.kalshi.toFixed(4)}\n${v.gap >= 0 ? 'Ahead' : 'Behind'} by ${Math.abs(v.gap).toFixed(4)}\nCould really be ${signed(v.lo)} to ${signed(v.hi)}`;
+      const l = pos(v.lo);
+      return `<div class="vr ${v.kind}" data-tip="${esc(tip)}"><div class="vn">${esc(who)}${v.kind === 'main' ? ' <span class="vtag">main model</span>' : v.kind === 'vegas' ? ' <span class="vtag">the line</span>' : ''}</div><div class="vt"><i class="z"></i><i class="rg" style="left:${l.toFixed(1)}%;width:${(pos(v.hi) - l).toFixed(1)}%"></i><i class="d" style="left:${pos(v.gap).toFixed(1)}%"></i></div><div class="vv ${v.gap > 0.0005 ? 'pos' : v.gap < -0.0005 ? 'neg' : ''}">${signed(v.gap)}</div><div class="vg">${v.n} games${v.from !== rows[0].from || v.kind === 'other' ? `, from ${esc(v.from)}` : ''} · ${call}</div></div>`;
+    })
+    .join('');
+}
+
+function versusCard(vs: VersusRow[]): string {
+  if (vs.length === 0) return '';
+  const raw = Math.max(0.001, ...vs.flatMap((v) => [Math.abs(v.lo), Math.abs(v.hi)]));
+  const ext = [0.005, 0.01, 0.02, 0.03, 0.05, 0.1, 0.25].find((e) => e >= raw) ?? raw;
+  const top = vs.filter((v) => v.kind !== 'other');
+  const rest = vs.filter((v) => v.kind === 'other');
+  const ax = `<div class="vr vax"><div></div><div class="vaxl"><span>Kalshi ahead by ${ext}</span><span>even</span><span>ahead of Kalshi by ${ext}</span></div><div></div><div></div></div>`;
+  return `<section class="card">
+  <div class="label">Each forecaster against Kalshi</div>
+  <div class="small">Brier gap on the same games, so a model added mid-season is only judged on the games it saw. Right of the middle mark is better than Kalshi. The bar is the range the gap could really be: when it crosses the middle, the difference could be luck.</div>
+  <div class="vs">${ax}${versusRows(top, ext)}</div>
+  ${rest.length ? `<details class="vmore"><summary>Show ${rest.length} older model${rest.length === 1 ? '' : 's'}</summary><div class="vs">${versusRows(rest, ext)}</div></details>` : ''}
+</section>`;
+}
+
 export function renderResults(r: ResultsView): string {
   const o = r.overall;
   const best = [
@@ -287,12 +374,13 @@ export function renderResults(r: ResultsView): string {
     ['Kalshi', o.market.brier],
     ['Vegas', o.vegas.brier],
   ].filter((b): b is [string, number] => b[1] !== null).sort((a, b) => a[1] - b[1])[0]?.[0];
-  const tile = (label: string, value: string, sub: string, lead = false) =>
-    `<div class="tile${lead ? ' lead' : ''}"><div class="tl">${esc(label)}</div><div class="tv">${esc(value)}</div><div class="ts">${esc(sub)}</div></div>`;
+  const tile = (label: string, value: string, sub: string, lead = false, gap: number | null = null) =>
+    `<div class="tile${lead ? ' lead' : ''}"><div class="tl">${esc(label)}</div><div class="tv">${esc(value)}</div><div class="ts">${esc(sub)}</div>${gap === null ? '' : `<div class="ts ${gap > 0.0005 ? 'pos' : gap < -0.0005 ? 'neg' : ''}">${esc(ahead(gap))}</div>`}</div>`;
+  const gapTo = (b: number | null) => (b === null || o.mine.brier === null ? null : b - o.mine.brier);
   const tiles = `<div class="tiles">
     ${tile('Model Brier', f3(o.mine.brier), best === 'Model' ? 'Most accurate so far' : `Behind ${best}`, best === 'Model')}
-    ${tile('Kalshi Brier', f3(o.market.brier), `${o.market.n} picks`)}
-    ${tile('Vegas Brier', f3(o.vegas.brier), `${o.vegas.n} picks`)}
+    ${tile('Kalshi Brier', f3(o.market.brier), `${o.market.n} picks`, false, gapTo(o.market.brier))}
+    ${tile('Vegas Brier', f3(o.vegas.brier), `${o.vegas.n} picks`, false, gapTo(o.vegas.brier))}
     ${tile('Hypothetical P&L', money(r.pnl.taker.pnl), `${r.pnl.taker.n} taker trades · ROI ${pct(r.pnl.taker.roi)}`)}
   </div>`;
 
@@ -302,7 +390,6 @@ export function renderResults(r: ResultsView): string {
     { name: 'Vegas', color: '--s3' },
   ];
   const MODEL_COLORS = ['--s1', '--s4', '--s5', '--s6', '--s7', '--s8', '--s9', '--s10'];
-  const short = (m: string) => m.replace(/-(fused|anchor|blend|avail|qb)$/, '');
   const h = r.history && r.history.weeks.length > 0 ? r.history : null;
   // Kalshi and Vegas are the benchmarks, so they are the boldest; v5 and later are the current models; older ones fade back.
   const isCurrent = (m: string) => /^v(\d+(\.\d+)?)/.test(m) && Number(m.match(/^v(\d+)/)![1]) >= 5;
@@ -339,11 +426,25 @@ export function renderResults(r: ResultsView): string {
   const briers = weekSeries.flatMap((x) => x.values).filter((x): x is number => x !== null);
   const brierDigits = briers.length > 0 && Math.max(...briers) - Math.min(...briers) < 0.004 ? 4 : 3;
   const weekChart = lineChart({ label: 'Brier score by week, lower is better', xLabels, yFmt: (v) => v.toFixed(brierDigits), dots: 'all', series: weekSeries, pointHover: true });
+  const readKeys = h ? (h.focus ?? []).map(short) : [];
   const weekLegend = h
     ? `<div class="legend toggles" role="group" aria-label="Show or hide lines">${legendSeries
-        .map((x) => `<button type="button" class="lg ${x.weight ?? ''}" data-k="${esc(x.key!)}" aria-pressed="true" title="Show or hide ${esc(x.key!)}"><i style="background:var(${x.color})"></i>${esc(x.name)}</button>`)
-        .join('')}<span class="lgq"><button type="button" class="lgset" data-set="all">All</button><button type="button" class="lgset" data-set="current">Markets + v5</button><button type="button" class="lgset" data-set="read">Markets + v5.3, v3, v1</button></span></div>`
+        .map((x) => `<button type="button" class="lg ${x.weight ?? ''}" data-k="${esc(x.key!)}"${readKeys.includes(x.key!) ? ' data-read="1"' : ''}${x.weight === 'normal' ? ' data-cur="1"' : ''} aria-pressed="true" title="Show or hide ${esc(x.key!)}"><i style="background:var(${x.color})"></i>${esc(x.name)}</button>`)
+        .join('')}<span class="lgq" role="group" aria-label="Which lines to show">${readKeys.length ? `<button type="button" class="lgset" data-set="read">Markets + ${esc(readKeys.join(', '))}</button>` : ''}<button type="button" class="lgset" data-set="current">Markets + v5 and later</button><button type="button" class="lgset" data-set="all">All</button></span></div>`
     : legend(legendSeries.map((x) => ({ name: x.name, color: x.color, weight: x.weight })));
+  // "The model" for a week: the main model, or for weeks before it existed the newest earlier version that logged.
+  const ver = (m: string) => parseFloat(m.slice(1)) || 0;
+  const chain = h ? [r.modelVersion, ...h.models.filter((m) => m !== r.modelVersion && ver(m) < ver(r.modelVersion)).sort((a, b) => ver(b) - ver(a))] : [];
+  const weekRows = h
+    ? `<div class="wkwrap"><table class="wk"><thead><tr><th>Week</th><th class="num">Games</th><th class="num">Model</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="Kalshi Brier minus the model's. Green: the model was closer that week.">Model ahead by</th></tr></thead><tbody>${h.weeks
+        .map((w) => {
+          const m = chain.find((c) => w.models[c] != null);
+          const mb = m ? w.models[m]! : null;
+          const g = mb !== null && w.kalshi !== null ? w.kalshi - mb : null;
+          return `<tr><td>${esc(w.label)}</td><td class="num">${w.n}</td><td class="num">${f3(mb)}${m && m !== r.modelVersion ? ` <span class="vtag">${esc(short(m))}</span>` : ''}</td><td class="num">${f3(w.kalshi)}</td><td class="num">${f3(w.vegas)}</td><td class="num ${g === null ? '' : g > 0.0005 ? 'pos' : g < -0.0005 ? 'neg' : ''}">${g === null ? '' : signed(g)}</td></tr>`;
+        })
+        .join('')}</tbody></table></div>`
+    : '';
   const weekTable = h
     ? table(
         ['Week', 'Games', ...h.models.map(short), 'Kalshi', 'Vegas'],
@@ -377,19 +478,24 @@ export function renderResults(r: ResultsView): string {
     r.trades.map((t) => [`#${t.n}`, t.label, money(t.taker), money(t.maker)]),
   );
 
-  const calTable = table(
-    ['Forecast range', 'Picks', 'Avg forecast', 'Actually won'],
-    r.calibration.map((b) => [`${(b.lo * 100).toFixed(0)}–${(b.hi * 100).toFixed(0)}%`, String(b.n), pct(b.predicted), pct(b.observed)]),
-  );
+  const calTable = `<div class="wkwrap"><table class="cal"><thead><tr><th>Model said</th><th class="num">Picks</th><th class="num">Average</th><th class="num">Won</th><th class="num">Off by (pts)</th></tr></thead><tbody>${r.calibration
+    .filter((b) => b.n > 0)
+    .map((b) => {
+      const off = (b.observed! - b.predicted!) * 100;
+      return `<tr><td>${(b.lo * 100).toFixed(0)}–${(b.hi * 100).toFixed(0)}%</td><td class="num">${b.n}</td><td class="num">${pct(b.predicted)}</td><td class="num">${pct(b.observed)}</td><td class="num">${off < 0 ? '−' : '+'}${Math.abs(off).toFixed(0)}</td></tr>`;
+    })
+    .join('')}</tbody></table></div>`;
 
   return `
 <h2 class="sec">Results so far <span class="small">${esc(r.modelVersion)} · ${r.rows} graded Tuesday picks</span></h2>
 ${tiles}
+${versusCard(r.versus ?? [])}
 <section class="card">
   <div class="label">Accuracy by week</div>
-  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added${h ? '; Kalshi and Vegas (thickest) cover every graded game, v5 and later are drawn in full, older models are faded. Click a name to hide or show its line' : ''}.</div>
+  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added${h ? '; Kalshi and Vegas (thickest) cover every graded game. Click a name to hide or show its line. A week with only a few games swings a lot' : ''}.</div>
   ${weekLegend}
   ${weekChart}
+  ${weekRows}
   ${weekTable}
 </section>
 <section class="card">
@@ -401,9 +507,8 @@ ${tiles}
 </section>
 <section class="card">
   <div class="label">Calibration</div>
-  <div class="small">Each dot is a forecast range. On the diagonal means the model's percentages came true as often as it said. Below the line means overconfident. Bins with few picks bounce around a lot.</div>
-  ${calibrationChart(r.calibration)}
-  ${calTable}
+  <div class="small">Each dot is a forecast range. On the diagonal means the model's percentages came true as often as it said. A bigger dot has more picks behind it; small ones bounce around a lot.</div>
+  <div class="calwrap">${calibrationChart(r.calibration)}${calTable}</div>
 </section>`;
 }
 
@@ -415,6 +520,20 @@ h2.sec{font-size:19px;letter-spacing:-.01em;margin:32px 0 12px;display:flex;flex
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .tl{font-size:12px;color:var(--muted)}.tv{font-size:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:2px 0}.ts{font-size:12px;color:var(--muted)}
 .tile.lead{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1)}
+.pos{color:var(--ok)}.neg{color:var(--bad)}td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vtag{font-size:11px;font-weight:400;color:var(--muted);margin-left:4px}
+.vs{margin-top:10px}.vr{display:grid;grid-template-columns:130px minmax(120px,1fr) 64px minmax(0,270px);gap:2px 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.vr:last-child{border-bottom:0}.vr.vax{padding:0 0 2px;border:0}.vaxl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.vn{font-weight:500}.vr.main .vn{font-weight:700}.vv{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}.vg{color:var(--muted);font-size:12px}
+.vt{position:relative;height:18px}.vt::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;border-radius:1px;background:var(--grid)}
+.vt .z{position:absolute;left:50%;top:1px;width:2px;height:16px;margin-left:-1px;background:var(--s2);border-radius:1px}
+.vt .rg{position:absolute;top:6px;height:6px;border-radius:3px;background:var(--s1);opacity:.3}
+.vt .d{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
+.vr.vegas .rg,.vr.vegas .d{background:var(--s3)}.vr.other .rg,.vr.other .d{background:var(--tick)}.vr.read .d,.vr.other .d,.vr.vegas .d{width:10px;height:10px;margin-left:-5px;top:4px}
+details.vmore .vs{margin-top:4px}
+.wkwrap{overflow-x:auto;margin-top:10px}table.wk td,table.wk th,table.cal td,table.cal th{padding:6px 8px}
+.calwrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:8px 32px;align-items:center}
+@media (max-width:760px){.calwrap{grid-template-columns:1fr}.vr{grid-template-columns:1fr auto}.vr .vt,.vr .vg,.vr .vaxl{grid-column:1/-1}.vr.vax>div:not(.vaxl){display:none}.vn{grid-row:1}.vv{grid-row:1}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .legend .faint{opacity:.55}.legend .strong{color:var(--ink);font-weight:600}.legend .strong i{height:5px}
@@ -429,8 +548,8 @@ svg.chart{width:100%;height:auto;display:block;margin-top:4px;overflow:visible}s
 .legend .lg{font:inherit;font-size:13px;color:inherit;background:none;border:1px solid transparent;border-radius:999px;padding:2px 8px;cursor:pointer}
 .legend .lg:hover{border-color:var(--line)}.legend .lg.off{opacity:.35;text-decoration:line-through}
 .legend .lg.strong{color:var(--ink);font-weight:600}.legend .lg.strong i{height:5px}.legend .lg.faint{opacity:.6}.legend .lg.faint.off{opacity:.3}
-.legend .lgq{display:inline-flex;gap:4px;margin-left:auto}.legend .lgset{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer}
-.legend .lgset:hover{color:var(--ink)}.chart .ser.gone{display:none}
+.legend .lgq{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto;background:var(--soft);border-radius:10px;padding:3px}.legend .lgset{font:inherit;font-size:12px;color:var(--muted);background:none;border:0;border-radius:8px;padding:4px 10px;cursor:pointer}
+.legend .lgset:hover{color:var(--ink)}.legend .lgset.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.12)}.chart .ser.gone{display:none}
 .chart.ph{cursor:crosshair}.chart .ser{transition:opacity .12s}.chart.hl .ser{opacity:.12}.chart.hl .ser.on{opacity:1}
 .chart.hl .ser.on polyline{stroke-width:4;stroke-opacity:1}.chart.hl .ser.on circle{fill-opacity:1}.chart .pt.cur{r:7}
 details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:var(--muted)}
@@ -454,12 +573,15 @@ document.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')
 // Point charts: highlight the one line nearest the pointer and show only its value.
 // Legend toggles: click a name to hide/show its line; quick sets; remembered per browser.
 document.querySelectorAll('.legend.toggles').forEach(function(lg){var card=lg.closest('section')||document,svg=card.querySelector('svg.chart.ph');if(!svg)return;
-var KEY='tracker-hidden-lines',hidden={};try{hidden=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-function apply(){lg.querySelectorAll('.lg').forEach(function(b){var off=!!hidden[b.dataset.k];b.classList.toggle('off',off);b.setAttribute('aria-pressed',off?'false':'true')});
+var KEY='tracker-lines-2',hidden=null;try{hidden=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+function setOf(set){var h={};lg.querySelectorAll('.lg').forEach(function(x){var k=x.dataset.k,mkt=k==='Kalshi'||k==='Vegas';
+if(set==='current'&&!mkt&&!x.dataset.cur)h[k]=1;if(set==='read'&&!mkt&&!x.dataset.read)h[k]=1});return h;}
+function sig(h){return Object.keys(h).sort().join('|');}
+if(!hidden||typeof hidden!=='object')hidden=setOf(lg.querySelector('.lgset[data-set=read]')?'read':'all');
+function apply(){var now=sig(hidden),hit=false;lg.querySelectorAll('.lgset').forEach(function(b){var on=!hit&&sig(setOf(b.dataset.set))===now;if(on)hit=true;b.classList.toggle('on',on)});lg.querySelectorAll('.lg').forEach(function(b){var off=!!hidden[b.dataset.k];b.classList.toggle('off',off);b.setAttribute('aria-pressed',off?'false':'true')});
 svg.querySelectorAll('.ser[data-k]').forEach(function(g){g.classList.toggle('gone',!!hidden[g.dataset.k])});try{localStorage.setItem(KEY,JSON.stringify(hidden))}catch(e){}}
 lg.querySelectorAll('.lg').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;if(hidden[k])delete hidden[k];else hidden[k]=1;apply()})});
-lg.querySelectorAll('.lgset').forEach(function(b){b.addEventListener('click',function(){var set=b.dataset.set;hidden={};lg.querySelectorAll('.lg').forEach(function(x){var k=x.dataset.k,mkt=k==='Kalshi'||k==='Vegas';
-if(set==='current'&&!mkt&&!/^v([5-9]|\d\d)/.test(k))hidden[k]=1;if(set==='read'&&!mkt&&['v5.3','v3','v1'].indexOf(k)<0)hidden[k]=1});apply()})});
+lg.querySelectorAll('.lgset').forEach(function(b){b.addEventListener('click',function(){hidden=setOf(b.dataset.set);apply()})});
 apply();});
 document.querySelectorAll('svg.chart.ph').forEach(function(svg){
 function clear(){svg.classList.remove('hl');svg.querySelectorAll('.ser.on').forEach(function(g){g.classList.remove('on')});svg.querySelectorAll('.pt.cur').forEach(function(c){c.classList.remove('cur')});tip.style.display='none';}

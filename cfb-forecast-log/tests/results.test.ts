@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildHistory, buildResults, niceTicks, renderResults, type ResultRow } from '../src/results';
+import { buildHistory, buildResults, buildVersus, niceTicks, renderResults, type ResultRow } from '../src/results';
 import { hypotheticalPnl } from '../src/score';
 
 const cfg = { edge_min: 0.05, taker_fee_rate: 0.07, calibration_bins: 10, news_gap_min: 0.1 };
@@ -36,7 +36,7 @@ test('buildResults: weeks in order, cumulative P&L matches the report totals', (
 test('renderResults draws three charts with table views and escapes names', () => {
   const html = renderResults(buildResults('v1-blend', [row({ yes_team: 'Texas A&M' }), row({ game_id: 2, ticker: 'B', my_prob: 0.2, outcome: 1 })], cfg));
   assert.equal((html.match(/<svg /g) ?? []).length, 3);
-  assert.equal((html.match(/<details>/g) ?? []).length, 3);
+  assert.equal((html.match(/<details>/g) ?? []).length, 2); // the calibration table is shown beside its chart
   assert.match(html, /Texas A&amp;M/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });
@@ -66,4 +66,22 @@ test('history: every model on one axis, markets from all games, later models sta
   assert.match(html, /class="lg strong" data-k="Kalshi"/);
   assert.match(html, /<g class="ser" data-k="v3">/);
   assert.match(html, /<th>v3<\/th><th>v1<\/th><th>Kalshi<\/th>/);
+});
+
+test('versus: each model against Kalshi on its own games, main model first, Vegas before older models', () => {
+  const rows = [
+    row({ game_id: 1, week: 9, model_version: 'v1-blend', my_prob: 0.6, market_mid: 0.5, vegas_prob: 0.7, outcome: 1 }),
+    row({ game_id: 2, week: 10, ticker: 'B', model_version: 'v1-blend', my_prob: 0.7, market_mid: 0.5, vegas_prob: 0.4, outcome: 0 }),
+    row({ game_id: 2, week: 10, ticker: 'B', model_version: 'v3-anchor', my_prob: 0.4, market_mid: 0.5, vegas_prob: 0.4, outcome: 0 }),
+    row({ game_id: 3, week: 10, ticker: 'C', model_version: 'v3-anchor', my_prob: 0.4, market_mid: null, outcome: 0 }),
+  ];
+  const vs = buildVersus(rows, ['v3-anchor', 'v1-blend'], 'v3-anchor', ['v3-anchor']);
+  assert.deepEqual(vs.map((v) => [v.name, v.kind, v.n, v.from]), [['v3-anchor', 'main', 1, 'Wk 10'], ['Vegas line', 'vegas', 2, 'Wk 9'], ['v1-blend', 'other', 2, 'Wk 9']]);
+  assert.ok(Math.abs(vs[0].gap - (0.25 - 0.16)) < 1e-12); // Kalshi 0.25, model 0.16: ahead
+  assert.ok(Math.abs(vs[2].gap - ((0.25 - 0.16) + (0.25 - 0.49)) / 2) < 1e-12);
+  assert.ok(vs[2].lo < vs[2].gap && vs[2].hi > vs[2].gap);
+  const html = renderResults({ ...buildResults('v3-anchor', rows.filter((r) => r.model_version === 'v3-anchor'), cfg), versus: vs });
+  assert.match(html, /Each forecaster against Kalshi/);
+  assert.match(html, /Show 1 older model</);
+  assert.doesNotMatch(html, /NaN|undefined/);
 });
