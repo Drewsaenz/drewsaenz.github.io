@@ -46,7 +46,11 @@ pre{background:var(--soft);border-radius:8px;padding:10px;font-size:12px;max-hei
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--line)}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
 .n.other{border-left:1px solid var(--line);padding-left:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.tile .v{font-size:20px;font-weight:650}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.hsum .hs{display:flex;align-items:center;gap:14px}.hsum .big{flex:none;width:14px;height:14px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 5px color-mix(in srgb,var(--ok) 20%,transparent)}
+.hsum.bad .big{background:var(--bad);box-shadow:0 0 0 5px color-mix(in srgb,var(--bad) 20%,transparent)}.hsum .hh{font-size:18px;font-weight:650}.hsum ul{margin:10px 0 0;padding-left:46px;font-size:14px}.hsum li{margin:3px 0}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 20px}.act .btn{width:100%;text-align:left}.act .small{margin-top:6px}
+#jobs code{font-size:11px;color:var(--muted)}#hnote a{color:var(--accent)}#hchips{margin-bottom:10px}.tile .v{font-size:20px;font-weight:650}
 iframe{display:block;width:100%;height:80vh;border:0;background:transparent}
 .lede{font-size:14px;color:var(--muted);margin:0 0 12px;max-width:70ch}
 tr:hover>td{background:var(--soft)}
@@ -141,11 +145,14 @@ table.pk .pc{display:inline-block;min-width:38px;text-align:right;font-weight:65
 </section>
 
 <section id="tab-health" hidden>
-  <p class="lede">Is everything running? Green means the last run worked. The buttons run the same commands the schedule does.</p>
+  <p class="lede">Is everything running? Each job below says when it last worked. The buttons run the same commands the schedule does.</p>
+  <div class="card hsum" id="hsum"></div>
   <div class="tiles" id="tiles"></div>
-  <div class="card"><h2>Actions</h2><div class="small">The same commands you would run in Terminal. One at a time.</div>
-    <div class="row" id="actions" style="margin-top:10px"></div><pre id="out" hidden></pre></div>
-  <div class="card"><h2>Scheduled jobs</h2><div class="scroll"><table id="jobs"></table></div></div>
+  <div class="h3">Scheduled jobs</div>
+  <div class="chips" id="hchips" role="group" aria-label="Filter jobs"></div>
+  <div class="card" id="jobs"></div>
+  <div class="h3">Run something now</div>
+  <div class="card"><div class="acts" id="actions"></div><div class="small" id="hnote" style="margin-top:10px"></div><pre id="out" hidden></pre></div>
 </section>
 </main>
 <script>
@@ -338,17 +345,34 @@ document.getElementById('pdays').addEventListener('change',function(){pFrom=null
 
 // health and actions
 var poll=null;
-function loadHealth(){get('/api/health').then(function(h){
-var tiles=[['Keep-awake (caffeinate)',h.caffeinate?'<span class="dot ok"></span>Running':'<span class="dot bad"></span>Not running',h.caffeinate?'':'Run caffeinate -is in Terminal'],
-['Scheduled jobs (cron)',h.cronLines?'<span class="dot ok"></span>'+h.cronLines+' installed':'<span class="dot bad"></span>None found',''],
-['Last snapshot',ago(h.lastSnapshot),t(h.lastSnapshot)],['Forecasts logged',h.rows.forecasts.toLocaleString(),h.rows.graded.toLocaleString()+' graded'],['News facts',h.rows.facts.toLocaleString(),'']];
+var HJOB={ratings:['Team ratings','Tue 6:00 AM and noon, Wed 6:00 AM',204],'snapshot:tuesday':['Tuesday snapshot','Tue 7:00 AM, retry 12:30 PM',204],'snapshot:report':['Wednesday snapshot','Wed 7:40 PM, after the SEC availability report',204],'snapshot:friday':['Friday snapshot','Fri 7:40 PM',204],'snapshot:pregame':['Pregame check','Every 30 minutes, every day',2],resolve:['Grading','Sun and Mon 6:00 AM',204],report:['Weekly report','Mon 6:30 AM',204],'news:extract':['News from shows and articles','Every hour',3],'news:availability':['SEC availability reports','Wed to Sat, twice an hour in the evening',204]};
+var HACT={preview:'Pulls fresh ratings, prices this week as a practice run that is never scored, and redraws the board.',grade:'Fills in final scores for finished games and redraws the board.',tracker:'Redraws the Board tab from what is already stored.',pull:'Gets the latest code from GitHub. Stops if your copy has changes of its own.'};
+var hF='all',hData=null,HT={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
+function hjob(j){var m=HJOB[j.job]||[j.job,'',204],failing=!!j.lastFailed&&(!j.lastDone||j.lastFailed>j.lastDone),hrs=j.lastDone?(Date.now()-new Date(j.lastDone).getTime())/3600000:null;
+var st=failing?'bad':!j.lastDone?'none':hrs>m[2]?'warn':'ok';
+return {job:j.job,name:m[0],when:m[1],st:st,done:j.lastDone,failed:j.lastFailed,streak:j.failStreak||0}}
+function hpill(x){return x.st==='bad'?'<span class="pill bad">'+(x.streak>1?'Failed '+x.streak+' times in a row':'Last run failed')+'</span>':x.st==='warn'?'<span class="pill warn">Quiet for a while</span>':x.st==='none'?'<span class="pill">No runs yet</span>':'<span class="pill ok">Working</span>'}
+function renderJobs(){var js=hData.jobs.map(hjob),bad=js.filter(function(x){return x.st==='bad'||x.st==='warn'});
+document.getElementById('hchips').innerHTML=[['all','All jobs',js.length],['look','Needs a look',bad.length]].map(function(c){return '<button type="button" class="chip'+(hF===c[0]?' on':'')+'" data-f="'+c[0]+'">'+c[1]+' <span class="ct">'+c[2]+'</span></button>'}).join('');
+document.querySelectorAll('#hchips .chip').forEach(function(b){b.addEventListener('click',function(){hF=b.dataset.f;renderJobs()})});
+var rank={bad:0,warn:1,none:2,ok:3},show=(hF==='look'?bad:js).slice().sort(function(a,b){return rank[a.st]-rank[b.st]});
+document.getElementById('jobs').innerHTML=show.length?show.map(function(x){return '<div class="pl"><div class="who">'+esc(x.name)+'<div class="tags">'+hpill(x)+'</div></div><div class="what">'+(x.done?'Last worked '+ago(x.done)+' <span class="small">'+t(x.done,HT)+'</span>':'Has not run yet')+'<div class="small">'+esc(x.when)+(x.failed?' · last failure '+t(x.failed,HT):' · no failures logged')+' · <code>'+esc(x.job)+'</code></div></div></div>'}).join(''):'<div class="small">Nothing needs a look. Every job worked the last time it ran.</div>'}
+function loadHealth(){get('/api/health').then(function(h){hData=h;
+var js=h.jobs.map(hjob),probs=[];
+if(!h.caffeinate)probs.push('Keep-awake is not running, so the Mac can sleep through a job. Run caffeinate -is in Terminal.');
+if(!h.cronLines)probs.push('No scheduled jobs were found in the crontab.');
+js.forEach(function(x){if(x.st==='bad')probs.push(x.name+': the last run failed'+(x.streak>1?' ('+x.streak+' in a row)':'')+'. Check data/jobs.log.');if(x.st==='warn')probs.push(x.name+' has not worked since '+t(x.done,HT)+'.')});
+document.getElementById('hsum').className='card hsum '+(probs.length?'bad':'ok');
+document.getElementById('hsum').innerHTML='<div class="hs"><span class="big"></span><div><div class="hh">'+(probs.length?probs.length+(probs.length===1?' thing needs':' things need')+' a look':'Everything is running')+'</div><div class="small">'+(probs.length?'':js.length+' scheduled jobs worked the last time they ran. ')+'Last snapshot '+ago(h.lastSnapshot)+'.</div></div></div>'+(probs.length?'<ul>'+probs.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'');
+var tiles=[['Keep-awake',h.caffeinate?'<span class="dot ok"></span>On':'<span class="dot bad"></span>Off',h.caffeinate?'The Mac stays awake for jobs':'Run caffeinate -is in Terminal'],
+['Schedule',h.cronLines?'<span class="dot ok"></span>'+h.cronLines+' lines':'<span class="dot bad"></span>None found',h.cronLines?'installed in the crontab, both sports':''],
+['Last snapshot',ago(h.lastSnapshot),t(h.lastSnapshot)],['Forecasts logged',h.rows.forecasts.toLocaleString(),h.rows.graded.toLocaleString()+' graded · '+(h.rows.forecasts-h.rows.graded).toLocaleString()+' not graded'],['News facts',h.rows.facts.toLocaleString(),'stored this season']];
 document.getElementById('tiles').innerHTML=tiles.map(function(x){return '<div class="tile"><div class="small">'+x[0]+'</div><div class="v">'+x[1]+'</div><div class="small">'+esc(x[2])+'</div></div>'}).join('');
-document.getElementById('jobs').innerHTML='<tr><th>Job</th><th>Last success</th><th>Last failure</th></tr>'+h.jobs.map(function(j){var bad=j.lastFailed&&(!j.lastDone||j.lastFailed>j.lastDone);
-return '<tr><td><span class="dot '+(bad?'bad':j.lastDone?'ok':'')+'"></span>'+esc(j.job)+'</td><td>'+(j.lastDone?ago(j.lastDone)+'<div class="small">'+t(j.lastDone)+'</div>':'—')+'</td><td>'+(j.lastFailed?ago(j.lastFailed)+'<div class="small">'+t(j.lastFailed)+'</div>':'—')+'</td></tr>'}).join('');
-var a=document.getElementById('actions');a.innerHTML=Object.keys(h.actions).map(function(k,i){return '<button class="btn'+(i===0?' primary':'')+'" data-a="'+k+'">'+esc(h.actions[k])+'</button>'}).join('');
+renderJobs();
+var a=document.getElementById('actions'),ks=Object.keys(h.actions);a.innerHTML=ks.map(function(k,i){return '<div class="act"><button class="btn'+(i===0?' primary':'')+'" data-a="'+k+'">'+esc(h.actions[k])+'</button><div class="small">'+esc(HACT[k]||'')+'</div></div>'}).join('');
 a.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){start(b.dataset.a)})});
 var v=h.viewer||{owner:true,login:null};
-a.insertAdjacentHTML('beforeend','<div class="small" style="flex-basis:100%;margin-top:6px">'+(v.owner?'':'<b>View only.</b> Actions run only for the owner. ')+(v.login?'Signed in through Tailscale as '+esc(v.login)+'. ':'')+'Data feed (JSON): <a href="/api/feed">/api/feed</a> lists the files.</div>');
+document.getElementById('hnote').innerHTML=(v.owner?(ks.length?'One at a time. ':''):'<b>View only.</b> Actions run only for the owner. ')+(v.login?'Signed in through Tailscale as '+esc(v.login)+'. ':'')+'Data feed (JSON): <a href="/api/feed">/api/feed</a> lists the files.';
 showRun(h.running)})}
 function start(name){fetch('/api/run/'+name,{method:'POST'}).then(function(r){return r.json()}).then(function(r){if(r.error){alert(r.error);return}showRun(r)})}
 function showRun(r){var out=document.getElementById('out'),btns=document.querySelectorAll('#actions button');
