@@ -106,6 +106,10 @@ details.more{margin-top:6px;font-size:13px}details.more>summary{cursor:pointer;c
 .wl{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;font-size:11px;font-weight:700;color:#fff;margin-right:8px}.wl.w{background:var(--ok)}.wl.l{background:var(--bad)}.wl.n{background:var(--line);color:var(--muted)}
 tr.next>td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 @media (max-width:600px){.nbar{display:none}.stats.five{grid-template-columns:repeat(2,1fr)}}
+.tile.lead{border-color:var(--accent)}.tile .v{letter-spacing:-.01em}
+svg.dp{width:100%;height:auto;display:block;margin:8px 0 2px;overflow:visible}svg.dp text{font-size:12px;fill:var(--muted)}svg.dp text.nm{fill:var(--ink);font-size:13px}svg.dp text.nm.main{font-weight:650}svg.dp text.val{fill:var(--ink);font-variant-numeric:tabular-nums}svg.dp line.grid{stroke:var(--line)}svg.dp line.stem{stroke:var(--line);stroke-width:2}svg.dp rect.col{fill:transparent}
+svg.cal{width:100%;max-width:300px;height:auto;display:block;overflow:visible}svg.cal text{font-size:11px;fill:var(--muted)}svg.cal line.grid{stroke:var(--line)}svg.cal line.diag{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4}
+.calwrap{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
 .show-s{display:none}@media (max-width:600px){.hide-s{display:none}.show-s{display:block}th,td{padding:6px 4px}}
 </style></head>
 <body>
@@ -144,10 +148,13 @@ tr.next>td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 </section>
 
 <section id="tab-results" hidden>
-  <div class="tiles" id="rs-tiles"></div>
-  <div class="card"><h2>Scores</h2><div class="small">Brier score: the average squared miss, lower is better. One market per game; voided and manual rows left out. A few hundred games is still a small sample.</div><div class="scroll" id="rs-overall" style="margin-top:10px"></div></div>
-  <div class="two"><div class="card"><h2>By day</h2><div class="scroll" id="rs-days"></div></div>
-  <div class="card"><h2>Calibration</h2><div class="small">When the model gave the favorite this chance, how often the favorite won (morning snapshot).</div><div class="scroll" id="rs-cal" style="margin-top:10px"></div></div></div>
+  <div class="card"><div class="bhead"><h2>How the forecasts have done</h2><div class="chips" id="rs-kind" role="group" aria-label="Which look"></div></div>
+    <p class="lede" id="rs-note"></p>
+    <div class="tiles" id="rs-tiles" style="margin:12px 0 0"></div></div>
+  <div class="card"><h2>Model against the markets</h2><p class="lede">Brier score for each forecaster on the same look: the average squared miss, so lower and further left is better. The scale is zoomed in and does not start at zero; gaps this small over this few games are mostly luck.</p><div id="rs-dots"></div></div>
+  <div class="two"><div class="card"><h2>Calibration</h2><p class="lede">When the model gave the favorite a chance in this range, how often the favorite won (morning look). On the dashed line means the percentages came true as often as it said; below it means overconfident.</p><div class="calwrap"><div id="rs-calc"></div><div class="scroll" id="rs-cal"></div></div></div>
+  <div class="card"><h2>By day</h2><p class="lede">The main model against Kalshi on each day's games.</p><div class="scroll" id="rs-days"></div></div></div>
+  <div class="card"><details class="more"><summary>Every model and look, as a table</summary><div class="small" style="margin-top:8px">One market per game; voided and manual rows left out. Polymarket and Vegas show the number of games they had a price for.</div><div class="scroll" id="rs-overall" style="margin-top:10px"></div></details></div>
 </section>
 
 <section id="tab-data" hidden>
@@ -380,13 +387,45 @@ function renderNews(){var q=$('nw-q').value.toLowerCase(),hide=$('nw-recap').che
 $('nw-days').onchange=loadNews;$('nw-recap').onchange=renderNews;$('nw-q').oninput=renderNews;
 
 /* ---------- Results ---------- */
-function loadResults(){get('/cbb/api/results').then(function(d){
-  var m=d.overall.filter(function(r){return r.model===d.main_model&&r.kind==='morning'})[0];
-  $('rs-tiles').innerHTML=[['Games graded',m?m.n:0],['Still pending',d.pending_games],['Model Brier',m?br(m.mb):'—'],['Kalshi Brier',m?br(m.kb):'—'],['Polymarket Brier',m?br(m.pb):'—'],['Vegas Brier',m?br(m.vb):'—']].map(function(t){return '<div class="tile"><div class="small">'+t[0]+'</div><div class="v">'+t[1]+'</div></div>'}).join('');
+var rsD=null,rsKind=null,RKIND={morning:'Morning',pregame:'Before tip-off'};
+function rname(d,m){return m===d.main_model?'Model':m==='v4-anchor-avail'?'Model + news':m==='v1-blend'?'Ratings only':m==='v3-avail'?'Ratings + news':m}
+function loadResults(){get('/cbb/api/results').then(function(d){rsD=d;var ks={};d.overall.forEach(function(r){ks[r.kind]=1});if(!rsKind||!ks[rsKind])rsKind=ks.pregame?'pregame':Object.keys(ks)[0]||null;renderResults()})}
+// One dot per forecaster on a zoomed Brier scale, best first.
+function dotPlot(items){if(!items.length)return '<div class="empty">Nothing graded yet.</div>';var v=items.map(function(x){return x.v}),mn=Math.min.apply(null,v),mx=Math.max.apply(null,v),step=mx-mn<0.03?0.005:mx-mn<0.08?0.01:0.02,lo=Math.floor(mn/step-0.5)*step,hi=Math.ceil(mx/step+0.5)*step;
+  var box=$('rs-dots'),W=Math.max(300,Math.min(980,(box?box.clientWidth:640))),small=W<480,L=small?112:150,R=W-64,rh=30,T=22,H=T+items.length*rh+8;
+  function X(x){return L+(R-L)*(x-lo)/(hi-lo)}
+  var o='<svg class="dp" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Brier score by forecaster">';
+  for(var g=lo;g<=hi+step/2;g+=step)o+='<line class="grid" x1="'+X(g)+'" x2="'+X(g)+'" y1="'+T+'" y2="'+(H-6)+'"/><text x="'+X(g)+'" y="12" text-anchor="middle">'+g.toFixed(3)+'</text>';
+  items.forEach(function(x,i){var y=T+i*rh+rh/2;
+    o+='<text class="nm'+(x.main?' main':'')+'" x="0" y="'+(y+4)+'">'+esc(x.name)+'</text><line class="stem" x1="'+L+'" x2="'+X(x.v)+'" y1="'+y+'" y2="'+y+'"/><circle cx="'+X(x.v)+'" cy="'+y+'" r="6" style="fill:'+x.color+'"/><text class="val" x="'+(X(x.v)+12)+'" y="'+(y+4)+'">'+x.v.toFixed(4)+'</text><rect class="col" x="0" y="'+(y-rh/2)+'" width="'+W+'" height="'+rh+'" title="'+esc(x.name)+': Brier '+x.v.toFixed(4)+' over '+x.n+' games."/>'});
+  return o+'</svg>'}
+function calChart(bins){bins=bins.filter(function(b){return b.n});if(!bins.length)return '';var S=280,L=40,B=S-30,T=8,R=S-8;function X(p){return L+(R-L)*(p-0.5)/0.5}function Y(p){return B-(B-T)*(p-0.5)/0.5}
+  var o='<svg class="cal" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Calibration: chance given against how often the favorite won">';
+  [0.5,0.6,0.7,0.8,0.9,1].forEach(function(g){o+='<line class="grid" x1="'+L+'" x2="'+R+'" y1="'+Y(g)+'" y2="'+Y(g)+'"/><text x="'+(L-6)+'" y="'+(Y(g)+4)+'" text-anchor="end">'+Math.round(g*100)+'%</text><text x="'+X(g)+'" y="'+(B+16)+'" text-anchor="middle">'+Math.round(g*100)+'%</text>'});
+  o+='<line class="diag" x1="'+X(0.5)+'" y1="'+Y(0.5)+'" x2="'+X(1)+'" y2="'+Y(1)+'"/>';
+  bins.forEach(function(b){o+='<circle cx="'+X(b.predicted)+'" cy="'+Y(Math.max(0.5,b.won))+'" r="6.5" style="fill:var(--s1);stroke:var(--card);stroke-width:2"><title>Model said '+pct(b.predicted)+' on average; the favorite won '+pct(b.won)+' of '+b.n+' games.</title></circle>'});
+  return o+'<text x="'+((L+R)/2)+'" y="'+(S-1)+'" text-anchor="middle">Chance the model gave</text></svg>'}
+function renderResults(){var d=rsD;if(!d)return;
+  var kinds=[];d.overall.forEach(function(r){if(kinds.indexOf(r.kind)<0)kinds.push(r.kind)});
+  $('rs-kind').innerHTML=kinds.map(function(k){return '<button type="button" class="chip'+(k===rsKind?' on':'')+'" data-f="'+k+'">'+(RKIND[k]||esc(k))+'</button>'}).join('');
+  [].forEach.call(document.querySelectorAll('#rs-kind .chip'),function(b){b.onclick=function(){rsKind=b.dataset.f;renderResults()}});
+  var rows=d.overall.filter(function(r){return r.kind===rsKind}),m=rows.filter(function(r){return r.model===d.main_model})[0];
+  $('rs-note').textContent=m?'The main model against the prediction markets and the Vegas line, on '+m.n+' finished games at the '+(rsKind==='morning'?'morning':'last')+' look before each game. '+(m.n<300?'That is a small sample: treat every gap here as a hint, not a result.':''):'Nothing graded yet.';
+  function tile(label,val,sub,tip,lead){return '<div class="tile'+(lead?' lead':'')+'" title="'+esc(tip)+'"><div class="small">'+label+'</div><div class="v">'+val+'</div><div class="small">'+sub+'</div></div>'}
+  var vs=function(x,who){if(!m||x==null)return '';var g=x-m.mb;return Math.abs(g)<0.00005?'level with the model':(g>0?'model ahead by ':'model behind by ')+Math.abs(g).toFixed(4)};
+  $('rs-tiles').innerHTML=m?tile('<i class="ic m"></i>Model Brier',br(m.mb),m.n+' games','The main model\'s average squared miss. Lower is better; 0.25 is what always saying 50% scores.',true)+
+    tile('<i class="ic k"></i>Kalshi Brier',br(m.kb),vs(m.kb),'The Kalshi market price scored the same way on the same games.')+
+    tile('Polymarket Brier',br(m.pb),m.n_poly?m.n_poly+' games with a price':'no prices at this look','The Polymarket price scored the same way, on the games where it had a tight quote.')+
+    tile('<i class="ic v"></i>Vegas Brier',br(m.vb),vs(m.vb),'The Vegas line turned into a win chance and scored the same way.')+
+    tile('Still pending',d.pending_games,'games not finished or graded','Games with a logged forecast and no result yet.'):'';
+  var items=[];rows.forEach(function(r){items.push({name:rname(d,r.model),v:r.mb,n:r.n,main:r.model===d.main_model,color:r.model===d.main_model?'var(--s1)':'var(--muted)'})});
+  if(m){if(m.kb!=null)items.push({name:'Kalshi',v:m.kb,n:m.n,color:'var(--s2)'});if(m.vb!=null)items.push({name:'Vegas'+(m.n_vegas!==m.n?' ('+m.n_vegas+' games)':''),v:m.vb,n:m.n_vegas,color:'var(--s3)'});if(m.pb!=null)items.push({name:'Polymarket'+(m.n_poly!==m.n?' ('+m.n_poly+')':''),v:m.pb,n:m.n_poly,color:'var(--muted)'})}
+  $('rs-dots').innerHTML=dotPlot(items.filter(function(x){return x.v!=null}).sort(function(a,b){return a.v-b.v}));
   var best=function(r,x){var v=[r.mb,r.kb].filter(function(y){return y!=null});return x!=null&&x===Math.min.apply(null,v)?' b':''};
-  $('rs-overall').innerHTML=table('<th>Snapshot</th><th>Model</th><th class="n">Games</th><th class="n">Model</th><th class="n">Kalshi</th><th class="n">Polymarket</th><th class="n">Vegas</th><th class="n hide-s">Model, games with a line</th>',d.overall.map(function(r){return '<tr><td>'+esc(r.kind)+'</td><td>'+esc(r.model)+'</td><td class="n">'+r.n+'</td><td class="n'+best(r,r.mb)+'">'+br(r.mb)+'</td><td class="n'+best(r,r.kb)+'">'+br(r.kb)+'</td><td class="n">'+br(r.pb)+' <span class="small">('+r.n_poly+')</span></td><td class="n">'+br(r.vb)+' <span class="small">('+r.n_vegas+')</span></td><td class="n hide-s">'+br(r.mb_lined)+'</td></tr>'}));
-  $('rs-days').innerHTML=table('<th>Date</th><th>Snapshot</th><th class="n">Games</th><th class="n">Model</th><th class="n">Kalshi</th>',d.by_day.map(function(r){return '<tr><td>'+esc(r.date)+'</td><td>'+esc(r.kind)+'</td><td class="n">'+r.n+'</td><td class="n'+best(r,r.mb)+'">'+br(r.mb)+'</td><td class="n'+best(r,r.kb)+'">'+br(r.kb)+'</td></tr>'}));
-  $('rs-cal').innerHTML=table('<th>Model said</th><th class="n">Games</th><th class="n">Average call</th><th class="n">Favorite won</th>',d.calibration.filter(function(b){return b.n}).map(function(b){return '<tr><td>'+b.range+'</td><td class="n">'+b.n+'</td><td class="n">'+pct(b.predicted)+'</td><td class="n">'+pct(b.won)+'</td></tr>'}))})}
+  $('rs-overall').innerHTML=table('<th>Look</th><th>Model</th><th class="n">Games</th><th class="n">Model</th><th class="n">Kalshi</th><th class="n">Polymarket</th><th class="n">Vegas</th><th class="n hide-s">Model, games with a line</th>',d.overall.map(function(r){return '<tr><td>'+(RKIND[r.kind]||esc(r.kind))+'</td><td>'+esc(rname(d,r.model))+' <span class="small">'+esc(r.model)+'</span></td><td class="n">'+r.n+'</td><td class="n'+best(r,r.mb)+'">'+br(r.mb)+'</td><td class="n'+best(r,r.kb)+'">'+br(r.kb)+'</td><td class="n">'+br(r.pb)+' <span class="small">('+r.n_poly+')</span></td><td class="n">'+br(r.vb)+' <span class="small">('+r.n_vegas+')</span></td><td class="n hide-s">'+br(r.mb_lined)+'</td></tr>'}));
+  $('rs-days').innerHTML=table('<th>Date</th><th class="n">Games</th><th class="n">Model</th><th class="n">Kalshi</th><th class="n" title="Kalshi Brier minus model Brier. Above zero means the model was closer that day.">Model ahead by</th>',d.by_day.filter(function(r){return r.kind===rsKind}).map(function(r){var g=r.kb==null?null:r.kb-r.mb;return '<tr><td>'+esc(r.date)+'</td><td class="n">'+r.n+'</td><td class="n'+best(r,r.mb)+'">'+br(r.mb)+'</td><td class="n'+best(r,r.kb)+'">'+br(r.kb)+'</td><td class="n '+(g==null?'':g>0?'pos':g<0?'neg':'')+'">'+(g==null?'—':(g>0?'+':'')+g.toFixed(4))+'</td></tr>'}));
+  $('rs-calc').innerHTML=calChart(d.calibration);
+  $('rs-cal').innerHTML=table('<th>Model said</th><th class="n">Games</th><th class="n">Average call</th><th class="n">Favorite won</th>',d.calibration.filter(function(b){return b.n}).map(function(b){return '<tr><td>'+b.range+'</td><td class="n">'+b.n+'</td><td class="n">'+pct(b.predicted)+'</td><td class="n">'+pct(b.won)+'</td></tr>'}))}
 
 /* ---------- Data ---------- */
 function loadData(){get('/cbb/api/health').then(function(h){var L=h.latest,C=h.counts;
