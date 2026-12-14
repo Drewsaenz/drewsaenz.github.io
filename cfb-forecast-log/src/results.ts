@@ -242,6 +242,9 @@ const W = 640;
 const H = 230;
 const M = { l: 52, r: 16, t: 12, b: 30 };
 
+/** Fewer graded games than this and a week is left off the by-week chart (display only; scoring is unchanged). */
+export const THIN_WEEK_GAMES = 10;
+
 function lineChart(opts: { series: Series[]; xLabels: string[]; xTickEvery?: number; yFmt: (v: number) => string; zero?: boolean; dots: 'all' | 'end'; label: string; pointHover?: boolean }): string {
   const all = opts.series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   let lo = Math.min(...all);
@@ -391,6 +394,11 @@ export function renderResults(r: ResultsView): string {
   ];
   const MODEL_COLORS = ['--s1', '--s4', '--s5', '--s6', '--s7', '--s8', '--s9', '--s10'];
   const h = r.history && r.history.weeks.length > 0 ? r.history : null;
+  // A week with a handful of games (Army-Navy alone, the playoff's last rounds) is one coin flip, not a trend: it stays in
+  // the season numbers and the table, and off the chart, where it would set the scale for every other week.
+  const full = h ? h.weeks.filter((w) => w.n >= THIN_WEEK_GAMES) : [];
+  const cw = h ? (full.length > 0 ? full : h.weeks) : [];
+  const thin = h ? h.weeks.filter((w) => !cw.includes(w)) : [];
   // Kalshi and Vegas are the benchmarks, so they are the boldest; v5 and later are the current models; older ones fade back.
   const isCurrent = (m: string) => /^v(\d+(\.\d+)?)/.test(m) && Number(m.match(/^v(\d+)/)![1]) >= 5;
   const modelSeries: Series[] = h
@@ -400,15 +408,15 @@ export function renderResults(r: ResultsView): string {
           name: `${short(m)}${(() => { const k = h.weeks.findIndex((w) => w.models[m] != null); return k > 0 ? ` (from ${h.weeks[k].label})` : ''; })()}`,
           weight: (isCurrent(m) ? 'normal' : 'faint') as Series['weight'],
           color: MODEL_COLORS[i % MODEL_COLORS.length],
-          values: h.weeks.map((w) => w.models[m] ?? null),
-          tips: h.weeks.map((w) => (w.models[m] == null ? '' : `${short(m)} ${f3(w.models[m]!)}`)),
+          values: cw.map((w) => w.models[m] ?? null),
+          tips: cw.map((w) => (w.models[m] == null ? '' : `${short(m)} ${f3(w.models[m]!)}`)),
         }))
         .sort((a, b) => (a.weight === b.weight ? 0 : a.weight === 'normal' ? -1 : 1))
     : [];
   const marketSeries: Series[] = h
     ? [
-        { ...S3[1], key: 'Kalshi', weight: 'strong', values: h.weeks.map((w) => w.kalshi), tips: h.weeks.map((w) => `Kalshi ${f3(w.kalshi)}`) },
-        { ...S3[2], key: 'Vegas', weight: 'strong', values: h.weeks.map((w) => w.vegas), tips: h.weeks.map((w) => `Vegas ${f3(w.vegas)}`) },
+        { ...S3[1], key: 'Kalshi', weight: 'strong', values: cw.map((w) => w.kalshi), tips: cw.map((w) => `Kalshi ${f3(w.kalshi)}`) },
+        { ...S3[2], key: 'Vegas', weight: 'strong', values: cw.map((w) => w.vegas), tips: cw.map((w) => `Vegas ${f3(w.vegas)}`) },
       ]
     : [];
   // Legend reads markets, current models, older models. Drawn bottom to top: older models, the thick market
@@ -421,7 +429,7 @@ export function renderResults(r: ResultsView): string {
         { ...S3[2], values: r.weeks.map((w) => w.acc.vegas.brier), tips: r.weeks.map((w) => `Vegas ${f3(w.acc.vegas.brier)}`) },
       ];
   const weekSeries = h ? [...modelSeries.filter((x) => x.weight === 'faint'), ...marketSeries, ...modelSeries.filter((x) => x.weight !== 'faint')] : legendSeries;
-  const xLabels = h ? h.weeks.map((w) => w.label) : r.weeks.map((w) => w.label);
+  const xLabels = h ? cw.map((w) => w.label) : r.weeks.map((w) => w.label);
   // Lines that sit within a few thousandths of each other need a fourth decimal on the axis.
   const briers = weekSeries.flatMap((x) => x.values).filter((x): x is number => x !== null);
   const brierDigits = briers.length > 0 && Math.max(...briers) - Math.min(...briers) < 0.004 ? 4 : 3;
@@ -441,6 +449,8 @@ export function renderResults(r: ResultsView): string {
           const m = chain.find((c) => w.models[c] != null);
           const mb = m ? w.models[m]! : null;
           const g = mb !== null && w.kalshi !== null ? w.kalshi - mb : null;
+          const few = thin.includes(w);
+          if (few) return `<tr class="thin"><td>${esc(w.label)} <span class="vtag">not charted</span></td><td class="num">${w.n}</td><td class="num">${f3(mb)}${m && m !== r.modelVersion ? ` <span class="vtag">${esc(short(m))}</span>` : ''}</td><td class="num">${f3(w.kalshi)}</td><td class="num">${f3(w.vegas)}</td><td class="num"></td></tr>`;
           return `<tr><td>${esc(w.label)}</td><td class="num">${w.n}</td><td class="num">${f3(mb)}${m && m !== r.modelVersion ? ` <span class="vtag">${esc(short(m))}</span>` : ''}</td><td class="num">${f3(w.kalshi)}</td><td class="num">${f3(w.vegas)}</td><td class="num ${g === null ? '' : g > 0.0005 ? 'pos' : g < -0.0005 ? 'neg' : ''}">${g === null ? '' : signed(g)}</td></tr>`;
         })
         .join('')}</tbody></table></div>`
@@ -492,7 +502,7 @@ ${tiles}
 ${versusCard(r.versus ?? [])}
 <section class="card">
   <div class="label">Accuracy by week</div>
-  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added${h ? '; Kalshi and Vegas (thickest) cover every graded game. Click a name to hide or show its line. A week with only a few games swings a lot' : ''}.</div>
+  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added${h ? '; Kalshi and Vegas (thickest) cover every graded game. Click a name to hide or show its line' : ''}.${thin.length ? ` ${esc(thin.map((w) => `${w.label} (${w.n} ${w.n === 1 ? 'game' : 'games'})`).join(', '))} ${thin.length === 1 ? 'is' : 'are'} left off the chart: too few games to read. ${thin.length === 1 ? 'It still counts' : 'They still count'} in the season scores.` : ''}</div>
   ${weekLegend}
   ${weekChart}
   ${weekRows}
@@ -531,7 +541,7 @@ h2.sec{font-size:19px;letter-spacing:-.01em;margin:32px 0 12px;display:flex;flex
 .vt .d{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
 .vr.vegas .rg,.vr.vegas .d{background:var(--s3)}.vr.other .rg,.vr.other .d{background:var(--tick)}.vr.read .d,.vr.other .d,.vr.vegas .d{width:10px;height:10px;margin-left:-5px;top:4px}
 details.vmore .vs{margin-top:4px}
-.wkwrap{overflow-x:auto;margin-top:10px}table.wk td,table.wk th,table.cal td,table.cal th{padding:6px 8px}
+.wkwrap{overflow-x:auto;margin-top:10px}table.wk tr.thin td{color:var(--muted)}table.wk td,table.wk th,table.cal td,table.cal th{padding:6px 8px}
 .calwrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:8px 32px;align-items:center}
 @media (max-width:760px){.calwrap{grid-template-columns:1fr}.vr{grid-template-columns:1fr auto}.vr .vt,.vr .vg,.vr .vaxl{grid-column:1/-1}.vr.vax>div:not(.vaxl){display:none}.vn{grid-row:1}.vv{grid-row:1}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px;color:var(--muted)}
