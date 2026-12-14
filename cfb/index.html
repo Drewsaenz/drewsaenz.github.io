@@ -4,15 +4,15 @@
 
 <title>CFB Forecast Log</title>
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828}
-@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b}}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#16202c;--muted:#5d6b7c;--line:#dde3ea;--accent:#1f6feb;--ok:#1a7f45;--warn-bg:#fff4dc;--warn-ink:#7a4b00;--bad:#c62828;--soft:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--card:#161d27;--ink:#e6ecf2;--muted:#94a3b5;--line:#273242;--accent:#5b9dff;--ok:#43c47a;--warn-bg:#3a2c0e;--warn-ink:#f3cf86;--bad:#ff6b6b;--soft:#1d2633}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
-@media (max-width:600px){main{padding:16px 12px 40px}.card{padding:14px}.head{font-size:20px}}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+@media (max-width:600px){main{padding:16px 12px 40px}.card{padding:14px}.head{font-size:21px}.season{flex-wrap:wrap}.season .pips{order:3;flex-basis:100%}}
 h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
-.head{font-size:22px;font-weight:650;margin:0 0 4px}
+.head{font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
 .upd{color:var(--muted);font-size:13px;margin-bottom:20px}.upd.stale{color:var(--bad)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:14px}
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr)}
 .step{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:default}
@@ -24,20 +24,35 @@ h1{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
 .failed .dot{background:var(--bad);border-color:var(--bad);color:#fff}
 .sl{font-size:12px;color:var(--muted)}.done .sl,.active .sl{color:var(--ink)}.failed .sl{color:var(--bad)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.focus{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.focus{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+.season{display:flex;align-items:center;gap:12px;margin-top:10px}.season .pips{flex:1;margin:0;max-width:320px}
 .label{font-weight:600}.state{font-weight:500;font-size:12px;color:var(--muted);margin-left:4px}
 .active .state{color:var(--accent)}.failed .state{color:var(--bad)}.done .state{color:var(--ok)}
-.pips{display:flex;gap:4px;margin:8px 0 4px}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
+.pips{display:flex;gap:4px;margin:8px 0 4px}.pubseason .season{margin-top:0}.pip{flex:1;height:8px;border-radius:4px;background:var(--line)}.pip.on{background:var(--accent)}
 .small{font-size:13px;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td.bad{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500;white-space:nowrap}td.bad{color:var(--bad);font-weight:600}
 
 :root{--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#8b5cf6;--s5:#78716c;--s6:#c99a0e;--s7:#0e9fae;--s8:#d6409f;--s9:#9a6b3f;--s10:#5b6bd6;--grid:#e1e0d9;--axis:#c3c2b7;--tick:#898781}
 @media (prefers-color-scheme:dark){:root{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#a78bfa;--s5:#a8a29e;--s6:#e0b43a;--s7:#2cc0cf;--s8:#ec6cbf;--s9:#c08b5c;--s10:#8b97ef;--grid:#2c2c2a;--axis:#383835}}
-h2.sec{font-size:17px;margin:28px 0 10px}h2.sec .small{font-weight:400;margin-left:6px}
+h2.sec{font-size:19px;letter-spacing:-.01em;margin:32px 0 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}h2.sec .small{font-weight:400}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.tl{font-size:12px;color:var(--muted)}.tv{font-size:24px;font-weight:650;margin:2px 0}.ts{font-size:12px;color:var(--muted)}
-.tile.lead{border-color:var(--s1)}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.tl{font-size:12px;color:var(--muted)}.tv{font-size:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:2px 0}.ts{font-size:12px;color:var(--muted)}
+.tile.lead{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1)}
+.pos{color:var(--ok)}.neg{color:var(--bad)}td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vtag{font-size:11px;font-weight:400;color:var(--muted);margin-left:4px}
+.vs{margin-top:10px}.vr{display:grid;grid-template-columns:130px minmax(120px,1fr) 64px minmax(0,270px);gap:2px 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.vr:last-child{border-bottom:0}.vr.vax{padding:0 0 2px;border:0}.vaxl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.vn{font-weight:500}.vr.main .vn{font-weight:700}.vv{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}.vg{color:var(--muted);font-size:12px}
+.vt{position:relative;height:18px}.vt::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;border-radius:1px;background:var(--grid)}
+.vt .z{position:absolute;left:50%;top:1px;width:2px;height:16px;margin-left:-1px;background:var(--s2);border-radius:1px}
+.vt .rg{position:absolute;top:6px;height:6px;border-radius:3px;background:var(--s1);opacity:.3}
+.vt .d{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
+.vr.vegas .rg,.vr.vegas .d{background:var(--s3)}.vr.other .rg,.vr.other .d{background:var(--tick)}.vr.read .d,.vr.other .d,.vr.vegas .d{width:10px;height:10px;margin-left:-5px;top:4px}
+details.vmore .vs{margin-top:4px}
+.wkwrap{overflow-x:auto;margin-top:10px}table.wk td,table.wk th,table.cal td,table.cal th{padding:6px 8px}
+.calwrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:8px 32px;align-items:center}
+@media (max-width:760px){.calwrap{grid-template-columns:1fr}.vr{grid-template-columns:1fr auto}.vr .vt,.vr .vg,.vr .vaxl{grid-column:1/-1}.vr.vax>div:not(.vaxl){display:none}.vn{grid-row:1}.vv{grid-row:1}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .legend .faint{opacity:.55}.legend .strong{color:var(--ink);font-weight:600}.legend .strong i{height:5px}
@@ -52,8 +67,8 @@ svg.chart{width:100%;height:auto;display:block;margin-top:4px;overflow:visible}s
 .legend .lg{font:inherit;font-size:13px;color:inherit;background:none;border:1px solid transparent;border-radius:999px;padding:2px 8px;cursor:pointer}
 .legend .lg:hover{border-color:var(--line)}.legend .lg.off{opacity:.35;text-decoration:line-through}
 .legend .lg.strong{color:var(--ink);font-weight:600}.legend .lg.strong i{height:5px}.legend .lg.faint{opacity:.6}.legend .lg.faint.off{opacity:.3}
-.legend .lgq{display:inline-flex;gap:4px;margin-left:auto}.legend .lgset{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer}
-.legend .lgset:hover{color:var(--ink)}.chart .ser.gone{display:none}
+.legend .lgq{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto;background:var(--soft);border-radius:10px;padding:3px}.legend .lgset{font:inherit;font-size:12px;color:var(--muted);background:none;border:0;border-radius:8px;padding:4px 10px;cursor:pointer}
+.legend .lgset:hover{color:var(--ink)}.legend .lgset.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.12)}.chart .ser.gone{display:none}
 .chart.ph{cursor:crosshair}.chart .ser{transition:opacity .12s}.chart.hl .ser{opacity:.12}.chart.hl .ser.on{opacity:1}
 .chart.hl .ser.on polyline{stroke-width:4;stroke-opacity:1}.chart.hl .ser.on circle{fill-opacity:1}.chart .pt.cur{r:7}
 details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:var(--muted)}
@@ -63,22 +78,46 @@ details table{margin-top:6px}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:12px;line-height:1.4;padding:6px 8px;border-radius:6px;white-space:pre;z-index:10;display:none;max-width:280px}
 
 
-.board .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
-.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.blede{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.bhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.board .chips{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--soft);border-radius:10px;padding:3px}
+.chip{font:inherit;font-size:13px;border:0;background:none;color:var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.chip:hover{color:var(--ink)}
+.chip.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+.chip .ct{display:inline-block;min-width:18px;text-align:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;border-radius:999px;padding:0 5px;margin-left:2px;background:var(--line);color:var(--muted)}
+.chip.on .ct{background:var(--accent);color:#fff}
+.key{display:flex;gap:14px;font-size:12px;color:var(--muted)}.key span{display:inline-flex;align-items:center;gap:6px}
+.key .mk{position:static;transform:none;flex:none}.key .mk.v{transform:rotate(45deg)}
 .board .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table.bt{min-width:520px}table.bt td{vertical-align:top}
+table.bt{min-width:700px}table.bt td{vertical-align:middle;padding:11px 8px}table.bt th{padding:8px;font-size:12px}
+.bt td.g{padding-left:4px}.bt th:first-child{padding-left:4px}
+.bt tbody tr:hover>td{background:var(--soft)}.bt tbody tr:last-child>td{border-bottom:0}
 .bt .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bt .team{font-weight:600}.bt .sub{font-size:12px;color:var(--muted);font-weight:400}.bt .sub.qb{color:var(--warn-ink)}
-.bt .edge.pos{color:var(--ok);font-weight:650}
+.bt .team{font-weight:650;font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.bt .sub{font-size:12px;color:var(--muted);font-weight:400}.bt .sub.qb{color:var(--warn-ink)}
+.bt td.edge{font-size:17px;font-weight:650;color:var(--muted)}.bt td.edge.pos{color:var(--ok)}
+.bt td.mdl{font-weight:650}
+.bt .trk{width:32%;min-width:190px}.bt td.g{min-width:230px}
+.track{position:relative;height:26px}
+.track::before{content:"";position:absolute;left:0;right:0;top:12px;height:2px;border-radius:2px;background:var(--line)}
+.track .mid{position:absolute;left:50%;top:7px;width:1px;height:12px;background:var(--muted);opacity:.5}
+.track .gap{position:absolute;top:10px;height:6px;min-width:2px;border-radius:3px;background:var(--muted);opacity:.3}
+.track .gap.pos{background:var(--ok);opacity:.5}
+.mk{position:absolute;top:13px;transform:translate(-50%,-50%);display:inline-block}
+.mk.m{width:12px;height:12px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 2px var(--card)}
+.mk.k{width:4px;height:16px;border-radius:2px;background:var(--s2)}
+.mk.v{width:9px;height:9px;border:2px solid var(--s3);background:var(--card);transform:translate(-50%,-50%) rotate(45deg)}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}
 .tag.edge{background:var(--ok);color:#fff}.tag.wide{background:var(--line);color:var(--ink)}.tag.news{background:var(--warn-bg);color:var(--warn-ink)}
+.res{font-size:11px;font-weight:600}.res.won{color:var(--ok)}.res.lost{color:var(--bad)}
+.board .empty{margin:14px 0 4px}.showall{font:inherit;font-size:13px;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline}
+details.how{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 @media (max-width:600px){table.bt{min-width:0}.bt thead{display:none}
-.bt tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bt tr[hidden]{display:none}
-.bt td,.bt td.num{border:0;padding:0;text-align:left}.bt td:first-child{grid-column:1/-1}.bt td:last-child{grid-column:1/-1}.bt td:empty{display:none}
-.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}.bt .num{white-space:normal}}
-details.how{margin-top:4px}
-.res{font-size:11px;font-weight:600;margin-left:4px}.res.won{color:var(--ok)}.res.lost{color:var(--bad)}
+.bt tr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 10px;padding:14px 0;border-bottom:1px solid var(--line)}.bt tr[hidden]{display:none}
+.bt tbody tr:last-child{border-bottom:0}.bt tbody tr:hover>td{background:none}
+table.bt td,table.bt td.num{border:0;padding:0;text-align:left}.bt td.g,.bt td.trk,.bt td[data-l="Spread"]{grid-column:1/-1}.bt .trk{width:auto}
+.bt td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);font-weight:400}.bt .num{white-space:normal}
+.bt td.edge{font-size:15px}.bhead{flex-direction:column;align-items:flex-start}}
 
 
 .sources .scroll{overflow-x:auto}
@@ -95,100 +134,161 @@ table.st-t{width:100%}.st-t .num{text-align:right;font-variant-numeric:tabular-n
 <body><main>
 <h1>Week 15, 2026</h1>
 <div class="head">My forecasts vs. Kalshi and Vegas</div>
-<div class="upd">Published Thu 9:54 PM</div>
+<div class="upd">Published Mon 10:45 AM</div>
 <div class="small" style="margin:-12px 0 16px">My college football win probabilities logged next to Kalshi and the Vegas line before kickoff, then scored. Hypothetical: no bets placed. Data: CollegeFootballData.com, Kalshi. <a href="data/index.json">Data feed (JSON)</a></div>
+<section class="card pubseason"><div class="season" title="Results start to mean something around week 6 to 8."><span class="label">Season</span><div class="pips"><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></div><span class="small">7 of 8 weeks graded</span></div></section>
 
-<section class="card">
-  <div class="label">Season progress</div>
-  <div class="pips"><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip"></span><span class="pip"></span></div>
-  <div class="small">6 of 8 weeks graded. Results start to mean something around week 6 to 8.</div>
-</section>
-
-<h2 class="sec">This week's board <span class="small">Tuesday snapshot, Tue 7:00 AM</span></h2>
+<h2 class="sec">This week's board <span class="small">Friday evening snapshot, Fri 7:40 PM</span></h2>
 <section class="card board">
-  <div class="small">For each game, the side the model likes more than Kalshi does.</div>
-  <details class="how"><summary>How to read the board</summary><div class="small"><b>Edge</b> = model at least 5 points above Kalshi, within 10 of Vegas, bid/ask gap 5¢ or less.  Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team's last game, including a starting quarterback benched by his coach, with weights fit on this project's own results. Where that differs from v1, v1 shows underneath. <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team, next to the Vegas spread ("2 more" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div></details>
-  <div class="chips" role="group" aria-label="Filter games">
-    <button type="button" class="chip on" data-f="edge">Edge (0)</button>
-    <button type="button" class="chip" data-f="flagged">Edge + flagged (0)</button>
-    <button type="button" class="chip" data-f="sec">SEC (0)</button>
-    <button type="button" class="chip" data-f="all">All games (1)</button>
+  <p class="blede">For each game, the side the model likes more than Kalshi does. Biggest disagreement first.</p>
+  <div class="bhead">
+    <div class="chips" role="group" aria-label="Filter games">
+      <button type="button" class="chip on" data-f="edge">Edge <span class="ct">0</span></button>
+      <button type="button" class="chip" data-f="flagged">Edge + flagged <span class="ct">0</span></button>
+      <button type="button" class="chip" data-f="sec">SEC <span class="ct">0</span></button>
+      <button type="button" class="chip" data-f="all">All games <span class="ct">1</span></button>
+    </div>
+    <div class="key" aria-hidden="true"><span><i class="mk m"></i>Model</span><span><i class="mk k"></i>Kalshi</span><span><i class="mk v"></i>Vegas</span></div>
   </div>
   <div class="scroll"><table class="bt">
-    <thead><tr><th>Back</th><th class="num">Edge</th><th class="num">Model v5.3</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="The model's win probability as a point spread for the backed team (sd 13.5), under it the Vegas spread">Spread</th><th></th></tr></thead>
+    <thead><tr><th>Back</th><th class="trk">Win chance</th><th class="num">Edge</th><th class="num">Model v5.3</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="The model's win probability as a point spread for the backed team (sd 13.5), under it the Vegas spread">Spread</th></tr></thead>
     <tbody><tr data-tag="none" data-sec="0">
-  <td><div class="team">Army </div><div class="sub">vs Navy · Sat 2:00 PM</div></td>
-  <td class="num edge " data-l="Edge">+0</td>
-  <td class="num" data-l="v5.3">47%<div class="sub" title="v1, the ratings alone, before the availability adjustment">v1 53%</div></td>
-  <td class="num" data-l="Kalshi">47%<div class="sub">46¢ / 47¢</div></td>
-  <td class="num" data-l="Vegas">46%<div class="sub">Kalshi 1 higher</div></td>
-  <td class="num" data-l="Spread">+1.5<div class="sub" title="m1-margin, the spread model trained on final scores">m1</div><div class="sub" title="Vegas spread for this team; the gap is model minus Vegas in points">Vegas +1.5</div></td>
-  <td></td>
+  <td class="g"><div class="team">Army<span class="res won">Won</span></div><div class="sub">vs Navy · Sat 2:00 PM</div></td>
+  <td class="trk"><div class="track" role="img" aria-label="Model 43% · Kalshi 42% · Vegas 41%" title="Model 43% · Kalshi 42% · Vegas 41%"><i class="mid"></i><i class="gap" style="left:41.5%;width:1.7%"></i><i class="mk v" style="left:41.2%"></i><i class="mk k" style="left:41.5%"></i><i class="mk m" style="left:43.2%"></i></div></td>
+  <td class="num edge " data-l="Edge">+2</td>
+  <td class="num mdl" data-l="v5.3">43%<div class="sub" title="v1, the ratings alone, before the availability adjustment">v1 53%</div></td>
+  <td class="num" data-l="Kalshi">42%<div class="sub">41¢ / 42¢</div></td>
+  <td class="num" data-l="Vegas">41%<div class="sub">same as Kalshi</div></td>
+  <td class="num" data-l="Spread">+3<div class="sub" title="m1-margin, the spread model trained on final scores">m1</div><div class="sub" title="Vegas spread for this team; the gap is model minus Vegas in points">Vegas +3</div></td>
 </tr></tbody>
   </table></div>
-  <p class="small empty" hidden>No games pass the filter.</p>
+  <p class="small empty" hidden>No games pass this filter. <button type="button" class="showall">Show all games</button></p>
+  <details class="how"><summary>How to read the board</summary><div class="small">Each line runs from 0% on the left to 100% on the right, with a tick at 50%. The shaded stretch between the model and Kalshi is the edge. <b>Edge</b> = model at least 5 points above Kalshi, within 10 of Vegas, bid/ask gap 5¢ or less.  Model is v5.3: the Vegas line blended with the v1 ratings and only the injury news since each team's last game, including a starting quarterback benched by his coach, with weights fit on this project's own results. Where that differs from v1, v1 shows underneath. <b>Spread</b> is the spread model (m1, trained on final scores) when it has a number for the game, otherwise the model's probability turned into points, for the backed team, next to the Vegas spread ("2 more" = the model makes the team 2 points better than Vegas does). Hypothetical only.</div></details>
 </section>
 
-<h2 class="sec">Results so far <span class="small">v5.3-fused · 79 graded Tuesday picks</span></h2>
+<h2 class="sec">Results so far <span class="small">v5.3-fused · 80 graded Tuesday picks</span></h2>
 <div class="tiles">
-    <div class="tile lead"><div class="tl">Model Brier</div><div class="tv">0.174</div><div class="ts">Most accurate so far</div></div>
-    <div class="tile"><div class="tl">Kalshi Brier</div><div class="tv">0.176</div><div class="ts">79 picks</div></div>
-    <div class="tile"><div class="tl">Vegas Brier</div><div class="tv">0.179</div><div class="ts">79 picks</div></div>
+    <div class="tile lead"><div class="tl">Model Brier</div><div class="tv">0.175</div><div class="ts">Most accurate so far</div></div>
+    <div class="tile"><div class="tl">Kalshi Brier</div><div class="tv">0.177</div><div class="ts">80 picks</div><div class="ts pos">model ahead by 0.002</div></div>
+    <div class="tile"><div class="tl">Vegas Brier</div><div class="tv">0.181</div><div class="ts">80 picks</div><div class="ts pos">model ahead by 0.006</div></div>
     <div class="tile"><div class="tl">Hypothetical P&amp;L</div><div class="tv">+$1.48</div><div class="ts">10 taker trades · ROI 26.8%</div></div>
   </div>
 <section class="card">
+  <div class="label">Each forecaster against Kalshi</div>
+  <div class="small">Brier gap on the same games, so a model added mid-season is only judged on the games it saw. Right of the middle mark is better than Kalshi. The bar is the range the gap could really be: when it crosses the middle, the difference could be luck.</div>
+  <div class="vs"><div class="vr vax"><div></div><div class="vaxl"><span>Kalshi ahead by 0.02</span><span>even</span><span>ahead of Kalshi by 0.02</span></div><div></div><div></div></div><div class="vr main" data-tip="v5.3 on 80 games
+v5.3 Brier 0.1750
+Kalshi Brier 0.1775
+Ahead by 0.0024
+Could really be −0.003 to +0.008"><div class="vn">v5.3 <span class="vtag">main model</span></div><div class="vt"><i class="z"></i><i class="rg" style="left:42.0%;width:28.2%"></i><i class="d" style="left:56.1%"></i></div><div class="vv pos">+0.002</div><div class="vg">80 games · too close to call</div></div><div class="vr read" data-tip="v3 on 213 games
+v3 Brier 0.1825
+Kalshi Brier 0.1812
+Behind by 0.0013
+Could really be −0.003 to +0.001"><div class="vn">v3</div><div class="vt"><i class="z"></i><i class="rg" style="left:41.7%;width:10.3%"></i><i class="d" style="left:46.8%"></i></div><div class="vv neg">−0.001</div><div class="vg">213 games, from Wk 11 · too close to call</div></div><div class="vr read" data-tip="v1 on 331 games
+v1 Brier 0.1890
+Kalshi Brier 0.1843
+Behind by 0.0046
+Could really be −0.012 to +0.003"><div class="vn">v1</div><div class="vt"><i class="z"></i><i class="rg" style="left:20.3%;width:36.3%"></i><i class="d" style="left:38.4%"></i></div><div class="vv neg">−0.005</div><div class="vg">331 games, from Wk 9 · too close to call</div></div><div class="vr vegas" data-tip="Vegas on 331 games
+Vegas Brier 0.1853
+Kalshi Brier 0.1843
+Behind by 0.0009
+Could really be −0.003 to +0.001"><div class="vn">Vegas <span class="vtag">the line</span></div><div class="vt"><i class="z"></i><i class="rg" style="left:43.6%;width:8.2%"></i><i class="d" style="left:47.7%"></i></div><div class="vv neg">−0.001</div><div class="vg">331 games, from Wk 9 · too close to call</div></div></div>
+  <details class="vmore"><summary>Show 7 older models</summary><div class="vs"><div class="vr other" data-tip="v2 on 275 games
+v2 Brier 0.1945
+Kalshi Brier 0.1862
+Behind by 0.0082
+Could really be −0.017 to +0.000"><div class="vn">v2</div><div class="vt"><i class="z"></i><i class="rg" style="left:8.4%;width:42.0%"></i><i class="d" style="left:29.4%"></i></div><div class="vv neg">−0.008</div><div class="vg">275 games, from Wk 10 · too close to call</div></div><div class="vr other" data-tip="v4 on 213 games
+v4 Brier 0.1901
+Kalshi Brier 0.1812
+Behind by 0.0089
+Could really be −0.019 to +0.001"><div class="vn">v4</div><div class="vt"><i class="z"></i><i class="rg" style="left:2.5%;width:50.3%"></i><i class="d" style="left:27.7%"></i></div><div class="vv neg">−0.009</div><div class="vg">213 games, from Wk 11 · too close to call</div></div><div class="vr other" data-tip="v4.1 on 213 games
+v4.1 Brier 0.1858
+Kalshi Brier 0.1812
+Behind by 0.0046
+Could really be −0.014 to +0.005"><div class="vn">v4.1</div><div class="vt"><i class="z"></i><i class="rg" style="left:15.3%;width:46.5%"></i><i class="d" style="left:38.5%"></i></div><div class="vv neg">−0.005</div><div class="vg">213 games, from Wk 11 · too close to call</div></div><div class="vr other" data-tip="v5 on 213 games
+v5 Brier 0.1820
+Kalshi Brier 0.1812
+Behind by 0.0008
+Could really be −0.007 to +0.006"><div class="vn">v5</div><div class="vt"><i class="z"></i><i class="rg" style="left:31.5%;width:33.2%"></i><i class="d" style="left:48.1%"></i></div><div class="vv neg">−0.001</div><div class="vg">213 games, from Wk 11 · too close to call</div></div><div class="vr other" data-tip="v5.1 on 146 games
+v5.1 Brier 0.1754
+Kalshi Brier 0.1747
+Behind by 0.0007
+Could really be −0.006 to +0.005"><div class="vn">v5.1</div><div class="vt"><i class="z"></i><i class="rg" style="left:34.4%;width:27.8%"></i><i class="d" style="left:48.3%"></i></div><div class="vv neg">−0.001</div><div class="vg">146 games, from Wk 12 · too close to call</div></div><div class="vr other" data-tip="v5.2 on 146 games
+v5.2 Brier 0.1754
+Kalshi Brier 0.1747
+Behind by 0.0007
+Could really be −0.006 to +0.005"><div class="vn">v5.2</div><div class="vt"><i class="z"></i><i class="rg" style="left:34.4%;width:27.8%"></i><i class="d" style="left:48.3%"></i></div><div class="vv neg">−0.001</div><div class="vg">146 games, from Wk 12 · too close to call</div></div><div class="vr other" data-tip="v6 on 1 games
+v6 Brier 0.2837
+Kalshi Brier 0.2862
+Ahead by 0.0025
+Could really be +0.003 to +0.003"><div class="vn">v6</div><div class="vt"><i class="z"></i><i class="rg" style="left:56.4%;width:0.0%"></i><i class="d" style="left:56.4%"></i></div><div class="vv pos">+0.003</div><div class="vg">1 games, from Wk 15 · ahead</div></div></div></details>
+</section>
+<section class="card">
   <div class="label">Accuracy by week</div>
-  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added; Kalshi and Vegas (thickest) cover every graded game, v5 and later are drawn in full, older models are faded. Click a name to hide or show its line.</div>
-  <div class="legend toggles" role="group" aria-label="Show or hide lines"><button type="button" class="lg strong" data-k="Kalshi" aria-pressed="true" title="Show or hide Kalshi"><i style="background:var(--s2)"></i>Kalshi</button><button type="button" class="lg strong" data-k="Vegas" aria-pressed="true" title="Show or hide Vegas"><i style="background:var(--s3)"></i>Vegas</button><button type="button" class="lg normal" data-k="v5.3" aria-pressed="true" title="Show or hide v5.3"><i style="background:var(--s1)"></i>v5.3 (from Wk 13)</button><button type="button" class="lg normal" data-k="v5" aria-pressed="true" title="Show or hide v5"><i style="background:var(--s9)"></i>v5 (from Wk 11)</button><button type="button" class="lg normal" data-k="v5.1" aria-pressed="true" title="Show or hide v5.1"><i style="background:var(--s10)"></i>v5.1 (from Wk 12)</button><button type="button" class="lg normal" data-k="v5.2" aria-pressed="true" title="Show or hide v5.2"><i style="background:var(--s1)"></i>v5.2 (from Wk 12)</button><button type="button" class="lg faint" data-k="v3" aria-pressed="true" title="Show or hide v3"><i style="background:var(--s4)"></i>v3 (from Wk 11)</button><button type="button" class="lg faint" data-k="v1" aria-pressed="true" title="Show or hide v1"><i style="background:var(--s5)"></i>v1</button><button type="button" class="lg faint" data-k="v2" aria-pressed="true" title="Show or hide v2"><i style="background:var(--s6)"></i>v2 (from Wk 10)</button><button type="button" class="lg faint" data-k="v4" aria-pressed="true" title="Show or hide v4"><i style="background:var(--s7)"></i>v4 (from Wk 11)</button><button type="button" class="lg faint" data-k="v4.1" aria-pressed="true" title="Show or hide v4.1"><i style="background:var(--s8)"></i>v4.1 (from Wk 11)</button><span class="lgq"><button type="button" class="lgset" data-set="all">All</button><button type="button" class="lgset" data-set="current">Markets + v5</button><button type="button" class="lgset" data-set="read">Markets + v5.3, v3, v1</button></span></div>
-  <svg viewBox="0 0 640 230" role="img" aria-label="Brier score by week, lower is better" class="chart ph"><line x1="52" x2="624" y1="200" y2="200" class="grid"/><text x="44" y="204" class="tick" text-anchor="end">0.160</text><line x1="52" x2="624" y1="137.33333333333337" y2="137.33333333333337" class="grid"/><text x="44" y="141.33333333333337" class="tick" text-anchor="end">0.180</text><line x1="52" x2="624" y1="74.66666666666663" y2="74.66666666666663" class="grid"/><text x="44" y="78.66666666666663" class="tick" text-anchor="end">0.200</text><line x1="52" x2="624" y1="12" y2="12" class="grid"/><text x="44" y="16" class="tick" text-anchor="end">0.220</text><text x="52" y="222" class="tick" text-anchor="middle">Wk 9</text><text x="166.4" y="222" class="tick" text-anchor="middle">Wk 10</text><text x="280.8" y="222" class="tick" text-anchor="middle">Wk 11</text><text x="395.2" y="222" class="tick" text-anchor="middle">Wk 12</text><text x="509.6" y="222" class="tick" text-anchor="middle">Wk 13</text><text x="624" y="222" class="tick" text-anchor="middle">Wk 14</text><line class="xhair" x1="0" x2="0" y1="12" y2="200"/><g class="ser" data-k="v3"><polyline points="280.8,90.9 395.2,158.0 509.6,141.9 624.0,147.4" fill="none" stroke="var(--s4)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="90.94026538850484" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
-v3 0.195"/><circle cx="395.2" cy="157.9906385277706" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
-v3 0.173"/><circle cx="509.6" cy="141.91332940274197" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
-v3 0.179"/><circle cx="624" cy="147.4495325848476" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
-v3 0.177"/></g><g class="ser" data-k="v1"><polyline points="52.0,177.2 166.4,37.2 280.8,79.9 395.2,104.2 509.6,147.3 624.0,150.5" fill="none" stroke="var(--s5)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="177.22308759586818" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 9
-v1 0.167"/><circle cx="166.4" cy="37.24549433915959" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 10
-v1 0.212"/><circle cx="280.8" cy="79.90982086267405" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
-v1 0.198"/><circle cx="395.2" cy="104.21665661194433" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
-v1 0.191"/><circle cx="509.6" cy="147.28948495587636" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
-v1 0.177"/><circle cx="624" cy="150.46759315262116" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
-v1 0.176"/></g><g class="ser" data-k="v2"><polyline points="166.4,54.7 280.8,81.7 395.2,108.4 509.6,112.8 624.0,150.5" fill="none" stroke="var(--s6)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="166.4" cy="54.70689344742888" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 10
-v2 0.206"/><circle cx="280.8" cy="81.68485474248818" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
-v2 0.198"/><circle cx="395.2" cy="108.37441443148313" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
-v2 0.189"/><circle cx="509.6" cy="112.75063178414351" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
-v2 0.188"/><circle cx="624" cy="150.46759315262116" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
-v2 0.176"/></g><g class="ser" data-k="v4"><polyline points="280.8,85.7 395.2,85.6 509.6,135.3 624.0,174.8" fill="none" stroke="var(--s7)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="85.68749545108744" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
-v4 0.196"/><circle cx="395.2" cy="85.60305182604114" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
-v4 0.197"/><circle cx="509.6" cy="135.29145051760054" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
-v4 0.181"/><circle cx="624" cy="174.84303507685277" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
-v4 0.168"/></g><g class="ser" data-k="v4.1"><polyline points="280.8,93.1 395.2,97.5 509.6,155.5 624.0,197.5" fill="none" stroke="var(--s8)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="93.06043028431836" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
-v4.1 0.194"/><circle cx="395.2" cy="97.4955461812502" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
-v4.1 0.193"/><circle cx="509.6" cy="155.52180423657268" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
-v4.1 0.174"/><circle cx="624" cy="197.47858920200724" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
-v4.1 0.161"/></g><g class="ser" data-k="Kalshi"><polyline points="52.0,152.5 166.4,64.1 280.8,89.0 395.2,164.5 509.6,147.5 624.0,164.5" fill="none" stroke="var(--s2)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="152.49083333333317" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 9
-Kalshi 0.175"/><circle cx="166.4" cy="64.10051075268808" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 10
-Kalshi 0.203"/><circle cx="280.8" cy="89.03674129353223" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 11
-Kalshi 0.195"/><circle cx="395.2" cy="164.4960101010103" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 12
-Kalshi 0.171"/><circle cx="509.6" cy="147.45082125603875" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 13
-Kalshi 0.177"/><circle cx="624" cy="164.46016666666665" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 14
-Kalshi 0.171"/></g><g class="ser" data-k="Vegas"><polyline points="52.0,152.9 166.4,59.2 280.8,90.3 395.2,165.8 509.6,138.1 624.0,146.3" fill="none" stroke="var(--s3)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="152.87535494335566" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 9
-Vegas 0.175"/><circle cx="166.4" cy="59.23727811373939" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 10
-Vegas 0.205"/><circle cx="280.8" cy="90.31983890794001" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 11
-Vegas 0.195"/><circle cx="395.2" cy="165.78744769568698" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 12
-Vegas 0.171"/><circle cx="509.6" cy="138.0974663575249" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 13
-Vegas 0.180"/><circle cx="624" cy="146.34343239307907" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 14
-Vegas 0.177"/></g><g class="ser" data-k="v5.3"><polyline points="509.6,158.0 624.0,152.3" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="509.6" cy="157.98202882710325" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 13
-v5.3 0.173"/><circle cx="624" cy="152.25313108408224" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 14
-v5.3 0.175"/></g><g class="ser" data-k="v5"><polyline points="280.8,103.3 395.2,148.2 509.6,140.1 624.0,175.2" fill="none" stroke="var(--s9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="280.8" cy="103.26579447847821" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 11
-v5 0.191"/><circle cx="395.2" cy="148.24406498242257" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 12
-v5 0.177"/><circle cx="509.6" cy="140.14006262136718" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 13
-v5 0.179"/><circle cx="624" cy="175.19627621975508" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 14
-v5 0.168"/></g><g class="ser" data-k="v5.1"><polyline points="395.2,150.4 509.6,158.0 624.0,152.3" fill="none" stroke="var(--s10)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="395.2" cy="150.36788774679613" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 12
-v5.1 0.176"/><circle cx="509.6" cy="157.98202882710325" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 13
-v5.1 0.173"/><circle cx="624" cy="152.25313108408224" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 14
-v5.1 0.175"/></g><g class="ser" data-k="v5.2"><polyline points="395.2,150.4 509.6,158.0 624.0,152.3" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="395.2" cy="150.36788774679613" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 12
-v5.2 0.176"/><circle cx="509.6" cy="157.98202882710325" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 13
-v5.2 0.173"/><circle cx="624" cy="152.25313108408224" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 14
-v5.2 0.175"/></g></svg>
-  <details><summary>Show table</summary><table><thead><tr><th>Week</th><th>Games</th><th>v5.3</th><th>v3</th><th>v1</th><th>v2</th><th>v4</th><th>v4.1</th><th>v5</th><th>v5.1</th><th>v5.2</th><th>Kalshi</th><th>Vegas</th></tr></thead><tbody><tr><td>Wk 9</td><td>56</td><td>n/a</td><td>n/a</td><td>0.167</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.175</td><td>0.175</td></tr><tr><td>Wk 10</td><td>62</td><td>n/a</td><td>n/a</td><td>0.212</td><td>0.206</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.203</td><td>0.205</td></tr><tr><td>Wk 11</td><td>67</td><td>n/a</td><td>0.195</td><td>0.198</td><td>0.198</td><td>0.196</td><td>0.194</td><td>0.191</td><td>n/a</td><td>n/a</td><td>0.195</td><td>0.195</td></tr><tr><td>Wk 12</td><td>66</td><td>n/a</td><td>0.173</td><td>0.191</td><td>0.189</td><td>0.197</td><td>0.193</td><td>0.177</td><td>0.176</td><td>0.176</td><td>0.171</td><td>0.171</td></tr><tr><td>Wk 13</td><td>69</td><td>0.173</td><td>0.179</td><td>0.177</td><td>0.188</td><td>0.181</td><td>0.174</td><td>0.179</td><td>0.173</td><td>0.173</td><td>0.177</td><td>0.180</td></tr><tr><td>Wk 14</td><td>10</td><td>0.175</td><td>0.177</td><td>0.176</td><td>0.176</td><td>0.168</td><td>0.161</td><td>0.168</td><td>0.175</td><td>0.175</td><td>0.171</td><td>0.177</td></tr></tbody></table></details>
+  <div class="small">Brier score, lower is better. A model is ahead when its line sits below Kalshi and Vegas. Each model's line starts the week it was added; Kalshi and Vegas (thickest) cover every graded game. Click a name to hide or show its line. A week with only a few games swings a lot.</div>
+  <div class="legend toggles" role="group" aria-label="Show or hide lines"><button type="button" class="lg strong" data-k="Kalshi" aria-pressed="true" title="Show or hide Kalshi"><i style="background:var(--s2)"></i>Kalshi</button><button type="button" class="lg strong" data-k="Vegas" aria-pressed="true" title="Show or hide Vegas"><i style="background:var(--s3)"></i>Vegas</button><button type="button" class="lg normal" data-k="v5.3" data-read="1" data-cur="1" aria-pressed="true" title="Show or hide v5.3"><i style="background:var(--s1)"></i>v5.3 (from Wk 13)</button><button type="button" class="lg normal" data-k="v5" data-cur="1" aria-pressed="true" title="Show or hide v5"><i style="background:var(--s9)"></i>v5 (from Wk 11)</button><button type="button" class="lg normal" data-k="v5.1" data-cur="1" aria-pressed="true" title="Show or hide v5.1"><i style="background:var(--s10)"></i>v5.1 (from Wk 12)</button><button type="button" class="lg normal" data-k="v5.2" data-cur="1" aria-pressed="true" title="Show or hide v5.2"><i style="background:var(--s1)"></i>v5.2 (from Wk 12)</button><button type="button" class="lg normal" data-k="v6" data-cur="1" aria-pressed="true" title="Show or hide v6"><i style="background:var(--s4)"></i>v6 (from Wk 15)</button><button type="button" class="lg faint" data-k="v3" data-read="1" aria-pressed="true" title="Show or hide v3"><i style="background:var(--s4)"></i>v3 (from Wk 11)</button><button type="button" class="lg faint" data-k="v1" data-read="1" aria-pressed="true" title="Show or hide v1"><i style="background:var(--s5)"></i>v1</button><button type="button" class="lg faint" data-k="v2" aria-pressed="true" title="Show or hide v2"><i style="background:var(--s6)"></i>v2 (from Wk 10)</button><button type="button" class="lg faint" data-k="v4" aria-pressed="true" title="Show or hide v4"><i style="background:var(--s7)"></i>v4 (from Wk 11)</button><button type="button" class="lg faint" data-k="v4.1" aria-pressed="true" title="Show or hide v4.1"><i style="background:var(--s8)"></i>v4.1 (from Wk 11)</button><span class="lgq" role="group" aria-label="Which lines to show"><button type="button" class="lgset" data-set="read">Markets + v5.3, v3, v1</button><button type="button" class="lgset" data-set="current">Markets + v5 and later</button><button type="button" class="lgset" data-set="all">All</button></span></div>
+  <svg viewBox="0 0 640 230" role="img" aria-label="Brier score by week, lower is better" class="chart ph"><line x1="52" x2="624" y1="200" y2="200" class="grid"/><text x="44" y="204" class="tick" text-anchor="end">0.150</text><line x1="52" x2="624" y1="137.33333333333331" y2="137.33333333333331" class="grid"/><text x="44" y="141.33333333333331" class="tick" text-anchor="end">0.200</text><line x1="52" x2="624" y1="74.66666666666666" y2="74.66666666666666" class="grid"/><text x="44" y="78.66666666666666" class="tick" text-anchor="end">0.250</text><line x1="52" x2="624" y1="12" y2="12" class="grid"/><text x="44" y="16" class="tick" text-anchor="end">0.300</text><text x="52" y="222" class="tick" text-anchor="middle">Wk 9</text><text x="147.33333333333331" y="222" class="tick" text-anchor="middle">Wk 10</text><text x="242.66666666666666" y="222" class="tick" text-anchor="middle">Wk 11</text><text x="338" y="222" class="tick" text-anchor="middle">Wk 12</text><text x="433.3333333333333" y="222" class="tick" text-anchor="middle">Wk 13</text><text x="528.6666666666667" y="222" class="tick" text-anchor="middle">Wk 14</text><text x="624" y="222" class="tick" text-anchor="middle">Wk 15</text><line class="xhair" x1="0" x2="0" y1="12" y2="200"/><g class="ser" data-k="v3"><polyline points="242.7,143.8 338.0,170.7 433.3,164.2 528.7,166.4 624.0,31.5" fill="none" stroke="var(--s4)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="242.66666666666666" cy="143.84277282206858" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v3 0.195"/><circle cx="338" cy="170.6629220777749" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v3 0.173"/><circle cx="433.3333333333333" cy="164.23199842776344" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v3 0.179"/><circle cx="528.6666666666667" cy="166.4464797006057" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v3 0.177"/><circle cx="624" cy="31.49003234452809" r="2.5" fill="var(--s4)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 15
+v3 0.284"/></g><g class="ser" data-k="v1"><polyline points="52.0,178.4 147.3,122.4 242.7,139.4 338.0,149.2 433.3,166.4 528.7,167.7 624.0,111.2" fill="none" stroke="var(--s5)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="178.35590170501393" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 9
+v1 0.167"/><circle cx="147.33333333333331" cy="122.36486440233048" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 10
+v1 0.212"/><circle cx="242.66666666666666" cy="139.43059501173627" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v1 0.198"/><circle cx="338" cy="149.1533293114444" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v1 0.191"/><circle cx="433.3333333333333" cy="166.3824606490172" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v1 0.177"/><circle cx="528.6666666666667" cy="167.65370392771513" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v1 0.176"/><circle cx="624" cy="111.22581804529868" r="2.5" fill="var(--s5)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 15
+v1 0.221"/></g><g class="ser" data-k="v2"><polyline points="147.3,129.3 242.7,140.1 338.0,150.8 433.3,152.6 528.7,167.7 624.0,111.2" fill="none" stroke="var(--s6)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="147.33333333333331" cy="129.34942404563822" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 10
+v2 0.206"/><circle cx="242.66666666666666" cy="140.14060856366194" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v2 0.198"/><circle cx="338" cy="150.8164324392599" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v2 0.189"/><circle cx="433.3333333333333" cy="152.56691938032407" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v2 0.188"/><circle cx="528.6666666666667" cy="167.65370392771513" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v2 0.176"/><circle cx="624" cy="111.22581804529868" r="2.5" fill="var(--s6)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 15
+v2 0.221"/></g><g class="ser" data-k="v4"><polyline points="242.7,141.7 338.0,141.7 433.3,161.6 528.7,177.4 624.0,111.2" fill="none" stroke="var(--s7)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="242.66666666666666" cy="141.74166484710162" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v4 0.196"/><circle cx="338" cy="141.7078873970831" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v4 0.197"/><circle cx="433.3333333333333" cy="161.58324687370686" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v4 0.181"/><circle cx="528.6666666666667" cy="177.40388069740777" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v4 0.168"/><circle cx="624" cy="111.22581804529868" r="2.5" fill="var(--s7)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 15
+v4 0.221"/></g><g class="ser" data-k="v4.1"><polyline points="242.7,144.7 338.0,146.5 433.3,169.7 528.7,186.5 624.0,111.2" fill="none" stroke="var(--s8)" stroke-width="1.25" stroke-opacity="0.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="242.66666666666666" cy="144.69083878039402" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 11
+v4.1 0.194"/><circle cx="338" cy="146.46488513916674" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 12
+v4.1 0.193"/><circle cx="433.3333333333333" cy="169.67538836129572" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 13
+v4.1 0.174"/><circle cx="528.6666666666667" cy="186.45810234746955" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 14
+v4.1 0.161"/><circle cx="624" cy="111.22581804529868" r="2.5" fill="var(--s8)" fill-opacity="0.5" class="ring pt" data-ptip="Wk 15
+v4.1 0.221"/></g><g class="ser" data-k="Kalshi"><polyline points="52.0,168.5 147.3,133.1 242.7,143.1 338.0,173.3 433.3,166.4 528.7,173.3 624.0,29.3" fill="none" stroke="var(--s2)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="168.46299999999994" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 9
+Kalshi 0.175"/><circle cx="147.33333333333331" cy="133.10687096774188" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 10
+Kalshi 0.203"/><circle cx="242.66666666666666" cy="143.08136318407955" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 11
+Kalshi 0.195"/><circle cx="338" cy="173.26507070707078" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 12
+Kalshi 0.171"/><circle cx="433.3333333333333" cy="166.44699516908216" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 13
+Kalshi 0.177"/><circle cx="528.6666666666667" cy="173.2507333333333" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 14
+Kalshi 0.171"/><circle cx="624" cy="29.264666666666784" r="5" fill="var(--s2)" class="ring pt" data-ptip="Wk 15
+Kalshi 0.286"/></g><g class="ser" data-k="Vegas"><polyline points="52.0,168.6 147.3,131.2 242.7,143.6 338.0,173.8 433.3,162.7 528.7,166.0 624.0,16.8" fill="none" stroke="var(--s3)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52" cy="168.61680864400893" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 9
+Vegas 0.175"/><circle cx="147.33333333333331" cy="131.16157791216241" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 10
+Vegas 0.205"/><circle cx="242.66666666666666" cy="143.59460222984265" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 11
+Vegas 0.195"/><circle cx="338" cy="173.78164574494144" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 12
+Vegas 0.171"/><circle cx="433.3333333333333" cy="162.7056532096766" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 13
+Vegas 0.180"/><circle cx="528.6666666666667" cy="166.00403962389828" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 14
+Vegas 0.177"/><circle cx="624" cy="16.771755581784106" r="5" fill="var(--s3)" class="ring pt" data-ptip="Wk 15
+Vegas 0.296"/></g><g class="ser" data-k="v5.3"><polyline points="433.3,170.7 528.7,168.4 624.0,32.9" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="433.3333333333333" cy="170.65947819750795" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 13
+v5.3 0.173"/><circle cx="528.6666666666667" cy="168.36791910029956" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 14
+v5.3 0.175"/><circle cx="624" cy="32.949707286307984" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 15
+v5.3 0.283"/></g><g class="ser" data-k="v5"><polyline points="242.7,148.8 338.0,166.8 433.3,163.5 528.7,177.5 624.0,32.9" fill="none" stroke="var(--s9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="242.66666666666666" cy="148.77298445805795" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 11
+v5 0.191"/><circle cx="338" cy="166.7642926596357" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 12
+v5 0.177"/><circle cx="433.3333333333333" cy="163.5226917152135" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 13
+v5 0.179"/><circle cx="528.6666666666667" cy="177.54517715456868" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 14
+v5 0.168"/><circle cx="624" cy="32.949707286307984" r="3.5" fill="var(--s9)" class="ring pt" data-ptip="Wk 15
+v5 0.283"/></g><g class="ser" data-k="v5.1"><polyline points="338.0,167.6 433.3,170.7 528.7,168.4 624.0,32.9" fill="none" stroke="var(--s10)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="338" cy="167.61382176538513" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 12
+v5.1 0.176"/><circle cx="433.3333333333333" cy="170.65947819750795" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 13
+v5.1 0.173"/><circle cx="528.6666666666667" cy="168.36791910029956" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 14
+v5.1 0.175"/><circle cx="624" cy="32.949707286307984" r="3.5" fill="var(--s10)" class="ring pt" data-ptip="Wk 15
+v5.1 0.283"/></g><g class="ser" data-k="v5.2"><polyline points="338.0,167.6 433.3,170.7 528.7,168.4 624.0,32.9" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="338" cy="167.61382176538513" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 12
+v5.2 0.176"/><circle cx="433.3333333333333" cy="170.65947819750795" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 13
+v5.2 0.173"/><circle cx="528.6666666666667" cy="168.36791910029956" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 14
+v5.2 0.175"/><circle cx="624" cy="32.949707286307984" r="3.5" fill="var(--s1)" class="ring pt" data-ptip="Wk 15
+v5.2 0.283"/></g><g class="ser" data-k="v6"><circle cx="624" cy="32.45443106671357" r="3.5" fill="var(--s4)" class="ring pt" data-ptip="Wk 15
+v6 0.284"/></g></svg>
+  <div class="wkwrap"><table class="wk"><thead><tr><th>Week</th><th class="num">Games</th><th class="num">Model</th><th class="num">Kalshi</th><th class="num">Vegas</th><th class="num" title="Kalshi Brier minus the model's. Green: the model was closer that week.">Model ahead by</th></tr></thead><tbody><tr><td>Wk 9</td><td class="num">56</td><td class="num">0.167 <span class="vtag">v1</span></td><td class="num">0.175</td><td class="num">0.175</td><td class="num pos">+0.008</td></tr><tr><td>Wk 10</td><td class="num">62</td><td class="num">0.206 <span class="vtag">v2</span></td><td class="num">0.203</td><td class="num">0.205</td><td class="num neg">−0.003</td></tr><tr><td>Wk 11</td><td class="num">67</td><td class="num">0.191 <span class="vtag">v5</span></td><td class="num">0.195</td><td class="num">0.195</td><td class="num pos">+0.005</td></tr><tr><td>Wk 12</td><td class="num">66</td><td class="num">0.176 <span class="vtag">v5.2</span></td><td class="num">0.171</td><td class="num">0.171</td><td class="num neg">−0.005</td></tr><tr><td>Wk 13</td><td class="num">69</td><td class="num">0.173</td><td class="num">0.177</td><td class="num">0.180</td><td class="num pos">+0.003</td></tr><tr><td>Wk 14</td><td class="num">10</td><td class="num">0.175</td><td class="num">0.171</td><td class="num">0.177</td><td class="num neg">−0.004</td></tr><tr><td>Wk 15</td><td class="num">1</td><td class="num">0.283</td><td class="num">0.286</td><td class="num">0.296</td><td class="num pos">+0.003</td></tr></tbody></table></div>
+  <details><summary>Show table</summary><table><thead><tr><th>Week</th><th>Games</th><th>v5.3</th><th>v3</th><th>v1</th><th>v2</th><th>v4</th><th>v4.1</th><th>v5</th><th>v5.1</th><th>v5.2</th><th>v6</th><th>Kalshi</th><th>Vegas</th></tr></thead><tbody><tr><td>Wk 9</td><td>56</td><td>n/a</td><td>n/a</td><td>0.167</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.175</td><td>0.175</td></tr><tr><td>Wk 10</td><td>62</td><td>n/a</td><td>n/a</td><td>0.212</td><td>0.206</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.203</td><td>0.205</td></tr><tr><td>Wk 11</td><td>67</td><td>n/a</td><td>0.195</td><td>0.198</td><td>0.198</td><td>0.196</td><td>0.194</td><td>0.191</td><td>n/a</td><td>n/a</td><td>n/a</td><td>0.195</td><td>0.195</td></tr><tr><td>Wk 12</td><td>66</td><td>n/a</td><td>0.173</td><td>0.191</td><td>0.189</td><td>0.197</td><td>0.193</td><td>0.177</td><td>0.176</td><td>0.176</td><td>n/a</td><td>0.171</td><td>0.171</td></tr><tr><td>Wk 13</td><td>69</td><td>0.173</td><td>0.179</td><td>0.177</td><td>0.188</td><td>0.181</td><td>0.174</td><td>0.179</td><td>0.173</td><td>0.173</td><td>n/a</td><td>0.177</td><td>0.180</td></tr><tr><td>Wk 14</td><td>10</td><td>0.175</td><td>0.177</td><td>0.176</td><td>0.176</td><td>0.168</td><td>0.161</td><td>0.168</td><td>0.175</td><td>0.175</td><td>n/a</td><td>0.171</td><td>0.177</td></tr><tr><td>Wk 15</td><td>1</td><td>0.283</td><td>0.284</td><td>0.221</td><td>0.221</td><td>0.221</td><td>0.221</td><td>0.283</td><td>0.283</td><td>0.283</td><td>0.284</td><td>0.286</td><td>0.296</td></tr></tbody></table></details>
 </section>
 <section class="card">
   <div class="label">Hypothetical profit</div>
@@ -229,39 +329,38 @@ Maker total +$1.78" data-x="624"/></svg>
 </section>
 <section class="card">
   <div class="label">Calibration</div>
-  <div class="small">Each dot is a forecast range. On the diagonal means the model's percentages came true as often as it said. Below the line means overconfident. Bins with few picks bounce around a lot.</div>
-  <svg viewBox="0 0 260 260" role="img" aria-label="Calibration: forecast vs actual win rate" class="chart calib"><line x1="44" x2="248" y1="226" y2="226" class="grid"/><text x="38" y="230" class="tick" text-anchor="end">0%</text><text x="44" y="242" class="tick" text-anchor="middle">0%</text><line x1="44" x2="248" y1="172" y2="172" class="grid"/><text x="38" y="176" class="tick" text-anchor="end">25%</text><text x="95" y="242" class="tick" text-anchor="middle">25%</text><line x1="44" x2="248" y1="118" y2="118" class="grid"/><text x="38" y="122" class="tick" text-anchor="end">50%</text><text x="146" y="242" class="tick" text-anchor="middle">50%</text><line x1="44" x2="248" y1="64" y2="64" class="grid"/><text x="38" y="68" class="tick" text-anchor="end">75%</text><text x="197" y="242" class="tick" text-anchor="middle">75%</text><line x1="44" x2="248" y1="10" y2="10" class="grid"/><text x="38" y="14" class="tick" text-anchor="end">100%</text><text x="248" y="242" class="tick" text-anchor="middle">100%</text><line x1="44" y1="226" x2="248" y2="10" class="ref"/><circle cx="49.81818443705165" cy="226" r="5" fill="var(--s1)" class="ring"/><circle cx="49.81818443705165" cy="226" r="12" class="hitc" data-tip="Model said 0–10%
+  <div class="small">Each dot is a forecast range. On the diagonal means the model's percentages came true as often as it said. A bigger dot has more picks behind it; small ones bounce around a lot.</div>
+  <div class="calwrap"><svg viewBox="0 0 260 260" role="img" aria-label="Calibration: forecast vs actual win rate" class="chart calib"><line x1="44" x2="248" y1="226" y2="226" class="grid"/><text x="38" y="230" class="tick" text-anchor="end">0%</text><text x="44" y="242" class="tick" text-anchor="middle">0%</text><line x1="44" x2="248" y1="172" y2="172" class="grid"/><text x="38" y="176" class="tick" text-anchor="end">25%</text><text x="95" y="242" class="tick" text-anchor="middle">25%</text><line x1="44" x2="248" y1="118" y2="118" class="grid"/><text x="38" y="122" class="tick" text-anchor="end">50%</text><text x="146" y="242" class="tick" text-anchor="middle">50%</text><line x1="44" x2="248" y1="64" y2="64" class="grid"/><text x="38" y="68" class="tick" text-anchor="end">75%</text><text x="197" y="242" class="tick" text-anchor="middle">75%</text><line x1="44" x2="248" y1="10" y2="10" class="grid"/><text x="38" y="14" class="tick" text-anchor="end">100%</text><text x="248" y="242" class="tick" text-anchor="middle">100%</text><line x1="44" y1="226" x2="248" y2="10" class="ref"/><circle cx="49.81818443705165" cy="226" r="4.9" fill="var(--s1)" class="ring"/><circle cx="49.81818443705165" cy="226" r="12" class="hitc" data-tip="Model said 0–10%
 Average forecast 2.9%
 Actually won 0.0%
-2 picks"/><circle cx="77.14571980456694" cy="202" r="5" fill="var(--s1)" class="ring"/><circle cx="77.14571980456694" cy="202" r="12" class="hitc" data-tip="Model said 10–20%
+2 picks"/><circle cx="77.14571980456694" cy="202" r="7.0" fill="var(--s1)" class="ring"/><circle cx="77.14571980456694" cy="202" r="12" class="hitc" data-tip="Model said 10–20%
 Average forecast 16.2%
 Actually won 11.1%
-9 picks"/><circle cx="99.97762198171206" cy="190" r="5" fill="var(--s1)" class="ring"/><circle cx="99.97762198171206" cy="190" r="12" class="hitc" data-tip="Model said 20–30%
+9 picks"/><circle cx="99.97762198171206" cy="190" r="6.3" fill="var(--s1)" class="ring"/><circle cx="99.97762198171206" cy="190" r="12" class="hitc" data-tip="Model said 20–30%
 Average forecast 27.4%
 Actually won 16.7%
-6 picks"/><circle cx="113.69588296348212" cy="208" r="5" fill="var(--s1)" class="ring"/><circle cx="113.69588296348212" cy="208" r="12" class="hitc" data-tip="Model said 30–40%
+6 picks"/><circle cx="113.69588296348212" cy="208" r="7.6" fill="var(--s1)" class="ring"/><circle cx="113.69588296348212" cy="208" r="12" class="hitc" data-tip="Model said 30–40%
 Average forecast 34.2%
 Actually won 8.3%
-12 picks"/><circle cx="131.01736683336503" cy="164.28571428571428" r="5" fill="var(--s1)" class="ring"/><circle cx="131.01736683336503" cy="164.28571428571428" r="12" class="hitc" data-tip="Model said 40–50%
-Average forecast 42.7%
-Actually won 28.6%
-7 picks"/><circle cx="160.6632743404718" cy="118" r="5" fill="var(--s1)" class="ring"/><circle cx="160.6632743404718" cy="118" r="12" class="hitc" data-tip="Model said 50–60%
+12 picks"/><circle cx="132.0679468504552" cy="145" r="6.8" fill="var(--s1)" class="ring"/><circle cx="132.0679468504552" cy="145" r="12" class="hitc" data-tip="Model said 40–50%
+Average forecast 43.2%
+Actually won 37.5%
+8 picks"/><circle cx="160.6632743404718" cy="118" r="8.0" fill="var(--s1)" class="ring"/><circle cx="160.6632743404718" cy="118" r="12" class="hitc" data-tip="Model said 50–60%
 Average forecast 57.2%
 Actually won 50.0%
-14 picks"/><circle cx="177.10056909139246" cy="53.19999999999999" r="5" fill="var(--s1)" class="ring"/><circle cx="177.10056909139246" cy="53.19999999999999" r="12" class="hitc" data-tip="Model said 60–70%
+14 picks"/><circle cx="177.10056909139246" cy="53.19999999999999" r="7.2" fill="var(--s1)" class="ring"/><circle cx="177.10056909139246" cy="53.19999999999999" r="12" class="hitc" data-tip="Model said 60–70%
 Average forecast 65.2%
 Actually won 80.0%
-10 picks"/><circle cx="197.28830399679322" cy="46" r="5" fill="var(--s1)" class="ring"/><circle cx="197.28830399679322" cy="46" r="12" class="hitc" data-tip="Model said 70–80%
+10 picks"/><circle cx="197.28830399679322" cy="46" r="6.3" fill="var(--s1)" class="ring"/><circle cx="197.28830399679322" cy="46" r="12" class="hitc" data-tip="Model said 70–80%
 Average forecast 75.1%
 Actually won 83.3%
-6 picks"/><circle cx="220.34075620383106" cy="102.57142857142858" r="5" fill="var(--s1)" class="ring"/><circle cx="220.34075620383106" cy="102.57142857142858" r="12" class="hitc" data-tip="Model said 80–90%
+6 picks"/><circle cx="220.34075620383106" cy="102.57142857142858" r="6.5" fill="var(--s1)" class="ring"/><circle cx="220.34075620383106" cy="102.57142857142858" r="12" class="hitc" data-tip="Model said 80–90%
 Average forecast 86.4%
 Actually won 57.1%
-7 picks"/><circle cx="233.81755909251487" cy="10" r="5" fill="var(--s1)" class="ring"/><circle cx="233.81755909251487" cy="10" r="12" class="hitc" data-tip="Model said 90–100%
+7 picks"/><circle cx="233.81755909251487" cy="10" r="6.3" fill="var(--s1)" class="ring"/><circle cx="233.81755909251487" cy="10" r="12" class="hitc" data-tip="Model said 90–100%
 Average forecast 93.0%
 Actually won 100.0%
-6 picks"/><text x="146" y="258" class="tick" text-anchor="middle">Model's forecast</text><text transform="translate(10 118) rotate(-90)" class="tick" text-anchor="middle">Actually won</text></svg>
-  <details><summary>Show table</summary><table><thead><tr><th>Forecast range</th><th>Picks</th><th>Avg forecast</th><th>Actually won</th></tr></thead><tbody><tr><td>0–10%</td><td>2</td><td>2.9%</td><td>0.0%</td></tr><tr><td>10–20%</td><td>9</td><td>16.2%</td><td>11.1%</td></tr><tr><td>20–30%</td><td>6</td><td>27.4%</td><td>16.7%</td></tr><tr><td>30–40%</td><td>12</td><td>34.2%</td><td>8.3%</td></tr><tr><td>40–50%</td><td>7</td><td>42.7%</td><td>28.6%</td></tr><tr><td>50–60%</td><td>14</td><td>57.2%</td><td>50.0%</td></tr><tr><td>60–70%</td><td>10</td><td>65.2%</td><td>80.0%</td></tr><tr><td>70–80%</td><td>6</td><td>75.1%</td><td>83.3%</td></tr><tr><td>80–90%</td><td>7</td><td>86.4%</td><td>57.1%</td></tr><tr><td>90–100%</td><td>6</td><td>93.0%</td><td>100.0%</td></tr></tbody></table></details>
+6 picks"/><text x="146" y="258" class="tick" text-anchor="middle">Model's forecast</text><text transform="translate(10 118) rotate(-90)" class="tick" text-anchor="middle">Actually won</text></svg><div class="wkwrap"><table class="cal"><thead><tr><th>Model said</th><th class="num">Picks</th><th class="num">Average</th><th class="num">Won</th><th class="num">Off by (pts)</th></tr></thead><tbody><tr><td>0–10%</td><td class="num">2</td><td class="num">2.9%</td><td class="num">0.0%</td><td class="num">−3</td></tr><tr><td>10–20%</td><td class="num">9</td><td class="num">16.2%</td><td class="num">11.1%</td><td class="num">−5</td></tr><tr><td>20–30%</td><td class="num">6</td><td class="num">27.4%</td><td class="num">16.7%</td><td class="num">−11</td></tr><tr><td>30–40%</td><td class="num">12</td><td class="num">34.2%</td><td class="num">8.3%</td><td class="num">−26</td></tr><tr><td>40–50%</td><td class="num">8</td><td class="num">43.2%</td><td class="num">37.5%</td><td class="num">−6</td></tr><tr><td>50–60%</td><td class="num">14</td><td class="num">57.2%</td><td class="num">50.0%</td><td class="num">−7</td></tr><tr><td>60–70%</td><td class="num">10</td><td class="num">65.2%</td><td class="num">80.0%</td><td class="num">+15</td></tr><tr><td>70–80%</td><td class="num">6</td><td class="num">75.1%</td><td class="num">83.3%</td><td class="num">+8</td></tr><tr><td>80–90%</td><td class="num">7</td><td class="num">86.4%</td><td class="num">57.1%</td><td class="num">−29</td></tr><tr><td>90–100%</td><td class="num">6</td><td class="num">93.0%</td><td class="num">100.0%</td><td class="num">+7</td></tr></tbody></table></div></div>
 </section>
 
 
@@ -282,12 +381,15 @@ document.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')
 // Point charts: highlight the one line nearest the pointer and show only its value.
 // Legend toggles: click a name to hide/show its line; quick sets; remembered per browser.
 document.querySelectorAll('.legend.toggles').forEach(function(lg){var card=lg.closest('section')||document,svg=card.querySelector('svg.chart.ph');if(!svg)return;
-var KEY='tracker-hidden-lines',hidden={};try{hidden=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
-function apply(){lg.querySelectorAll('.lg').forEach(function(b){var off=!!hidden[b.dataset.k];b.classList.toggle('off',off);b.setAttribute('aria-pressed',off?'false':'true')});
+var KEY='tracker-lines-2',hidden=null;try{hidden=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+function setOf(set){var h={};lg.querySelectorAll('.lg').forEach(function(x){var k=x.dataset.k,mkt=k==='Kalshi'||k==='Vegas';
+if(set==='current'&&!mkt&&!x.dataset.cur)h[k]=1;if(set==='read'&&!mkt&&!x.dataset.read)h[k]=1});return h;}
+function sig(h){return Object.keys(h).sort().join('|');}
+if(!hidden||typeof hidden!=='object')hidden=setOf(lg.querySelector('.lgset[data-set=read]')?'read':'all');
+function apply(){var now=sig(hidden),hit=false;lg.querySelectorAll('.lgset').forEach(function(b){var on=!hit&&sig(setOf(b.dataset.set))===now;if(on)hit=true;b.classList.toggle('on',on)});lg.querySelectorAll('.lg').forEach(function(b){var off=!!hidden[b.dataset.k];b.classList.toggle('off',off);b.setAttribute('aria-pressed',off?'false':'true')});
 svg.querySelectorAll('.ser[data-k]').forEach(function(g){g.classList.toggle('gone',!!hidden[g.dataset.k])});try{localStorage.setItem(KEY,JSON.stringify(hidden))}catch(e){}}
 lg.querySelectorAll('.lg').forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;if(hidden[k])delete hidden[k];else hidden[k]=1;apply()})});
-lg.querySelectorAll('.lgset').forEach(function(b){b.addEventListener('click',function(){var set=b.dataset.set;hidden={};lg.querySelectorAll('.lg').forEach(function(x){var k=x.dataset.k,mkt=k==='Kalshi'||k==='Vegas';
-if(set==='current'&&!mkt&&!/^v([5-9]|dd)/.test(k))hidden[k]=1;if(set==='read'&&!mkt&&['v5.3','v3','v1'].indexOf(k)<0)hidden[k]=1});apply()})});
+lg.querySelectorAll('.lgset').forEach(function(b){b.addEventListener('click',function(){hidden=setOf(b.dataset.set);apply()})});
 apply();});
 document.querySelectorAll('svg.chart.ph').forEach(function(svg){
 function clear(){svg.classList.remove('hl');svg.querySelectorAll('.ser.on').forEach(function(g){g.classList.remove('on')});svg.querySelectorAll('.pt.cur').forEach(function(c){c.classList.remove('cur')});tip.style.display='none';}
@@ -303,12 +405,15 @@ svg.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')clear
 
 (function(){var card=document.querySelector('.board');if(!card)return;
 var rows=card.querySelectorAll('tbody tr'),empty=card.querySelector('.empty'),key='board-filter';
-function apply(f){var shown=0;rows.forEach(function(r){var t=r.dataset.tag;
+function apply(f,keep){var shown=0;rows.forEach(function(r){var t=r.dataset.tag;
 var ok=f==='all'||(f==='edge'&&t==='edge')||(f==='flagged'&&t!=='none')||(f==='sec'&&r.dataset.sec==='1');r.hidden=!ok;if(ok)shown++;});
 empty.hidden=shown>0;card.querySelectorAll('.chip').forEach(function(c){c.classList.toggle('on',c.dataset.f===f)});
-try{localStorage.setItem(key,f)}catch(e){}}
-card.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){apply(c.dataset.f)})});
-var saved='edge';try{saved=localStorage.getItem(key)||'edge'}catch(e){}apply(saved);})();
+if(keep){try{localStorage.setItem(key,f)}catch(e){}}return shown}
+card.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){apply(c.dataset.f,true)})});
+card.querySelector('.showall').addEventListener('click',function(){apply('all',true)});
+var saved='edge';try{saved=localStorage.getItem(key)||'edge'}catch(e){}
+// A week with nothing behind the remembered filter opens on every game instead of an empty table.
+if(!apply(saved,false)&&rows.length)apply('all',false);})();
 
 (function(){var el=document.getElementById('upd');if(!el)return;var at=Date.parse(el.dataset.at);
 function tick(){var m=Math.round((Date.now()-at)/60000);el.textContent='Updated '+(m<1?'just now':m+' min ago');
