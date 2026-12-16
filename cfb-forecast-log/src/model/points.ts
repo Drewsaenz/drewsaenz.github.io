@@ -80,9 +80,11 @@ export function above(expected: number, line: number, sd: number) {
   return {over,under,push:Math.max(0,1-over-under)};
 }
 
+/** The model's own rms error in the walk-forward backtest (2026-12-16): wider than the closing line's 13.5 and 10.95. */
+export const POINTS_SD = { cfb: { margin: 16.1, total: 16.4 }, cbb: { margin: 11.75, total: 17 } };
+
 export function probabilities(sport: Sport, p: Points, spread: number|null, total: number|null) {
-  const marginSd = sport==='cfb' ? 13.5 : 10.95;
-  const totalSd = sport==='cfb' ? 16 : 15;
+  const {margin:marginSd, total:totalSd} = POINTS_SD[sport];
   return {homeWin:normalCdf(p.margin/marginSd),
     homeCover:spread == null ? null : above(p.margin,-spread,marginSd),
     total:total == null ? null : above(p.total,total,totalSd)};

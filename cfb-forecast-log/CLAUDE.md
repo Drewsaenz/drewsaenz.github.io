@@ -384,22 +384,24 @@ column or model pick reads it.
   Basketball works in points per possession times a projected pace, skipping games outside 35 to 140 possessions.
 - Home advantage is fixed, not fit: 2.5 points (basketball 3), split between the teams, 0 on a neutral field.
 - No projection when either team has fewer than 3 games, or when the game itself is already among the finished ones.
-- `probabilities`: normal around the projection, margin sd 13.5 (basketball 10.95), total sd 16 (15), with a push share on
+- `probabilities`: normal around the projection, margin sd 16.1 (basketball 11.75), total sd 16.4 (17)
+  (`POINTS_SD`, the model's own backtest error), with a push share on
   whole-number lines. Gives home win, home cover against the Vegas spread, and over/under against the book total.
 - Every constant is in the code and is a prior. Changing one after rows exist needs a new version string (`pointVersion` in
   `src/research.ts`).
 - **Backtest (2026-12-16, `npm run points:backtest -- --sport cfb|cbb [--grid]`, reads only):** walk-forward by day, against
   the closing line. **It does not beat the book in either sport.** Football, 3,207 games 2021-2026: margin MAE 12.76 (line
-  12.06), total 13.01 (book 12.39), win Brier 0.1948 (line 0.1829). Basketball, 29,641 games 2021-2027: margin 9.25 (8.83),
-  total 13.41 (12.94), win Brier 0.1891 (0.1826). Worse than the book in every season.
+  12.06), total 13.01 (book 12.39), win Brier 0.1950 (line 0.1829). Basketball, 29,641 games 2021-2027: margin 9.25 (8.83),
+  total 13.41 (12.94), win Brier 0.1896 (0.1826). Worse than the book in every season.
   - Best weight on the model over the book: football spread 0.01 (se 0.05), total -0.12 (0.06); basketball spread 0.09 (0.02),
     total -0.01 (0.02). Blending it in improved no out-of-season error by 0.01 points.
-  - Its cover and over probabilities are noise against a posted number (Brier 0.263 to 0.269, a coin flip is 0.250). Football
-    said 77% and was right 53%. Do not read them as edges.
+  - Its cover and over probabilities are noise against a posted number (Brier 0.260 to 0.264, a coin flip is 0.250). Football
+    said 76% and was right 51%. Do not read them as edges.
   - The one positive slice, basketball spreads 10+ points off the line (54.9% of 884), is two seasons (2022, 2026); the other
     five ran 46.5% to 53.2%. One of 16 slices looked at.
-  - The sds are too small for this model's own error: football margin 16.1 (13.5 used), total 16.4 (16); basketball margin 11.8
-    (10.95), total 17.0 (15). Priors and home points are close to the best of those tried; nothing in the grid closes the gap.
+  - Sds widened the same day, before any row existed (Drew; same version string): they had been 13.5 and 16 in football, 10.95 and 15 in
+    basketball, narrower than the model's error. Cover and over Briers improved by 0.001 to 0.005; win Brier got worse by 0.0002
+    and 0.0005, because the shrunken margins are already cautious. Priors and home points are close to the best of those tried; nothing in the grid closes the gap.
 - It can disagree with the main model on the same game: on 2026-12-16 v5.3 had Texas 90% over Boise State while this had
   Texas by 10.5 (about 78%) and Vegas had 19.
 

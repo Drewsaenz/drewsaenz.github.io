@@ -135,7 +135,7 @@ Shared with football: `../cfb-forecast-log/src/model/points.ts` (`cbb-points-v1`
 Full description in that project's CLAUDE.md ("Points model", "Research records"). An edit there changes both sports.
 
 - `cbb-points-v1`: projected score from this season's finals with box scores. Points per possession (attack, allowance) times
-  projected pace, prior 5 games, home 3 points, margin sd 10.95, total sd 15; needs 3 games per team. No market input.
+  projected pace, prior 5 games, home 3 points, margin sd 11.75, total sd 17; needs 3 games per team. No market input.
   Not a `forecasts` row and not shown on the board. Backtest (2026-12-16, 29,641 games, run from the football project): worse
   than the closing line in every season (margin MAE 9.25 vs 8.83, total 13.41 vs 12.94); its cover and over chances are noise.
 - `forecast_research` (one row per game and snapshot kind, tied to v2-anchor) and `price_checks` (pregame Kalshi quotes) live in

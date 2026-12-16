@@ -14,7 +14,7 @@ import Database from 'better-sqlite3';
 import { openDb } from '../src/db';
 import { loadEnv, requireEnv } from '../src/env';
 import { log, runJob } from '../src/log';
-import { fitPoints, probabilities, type Final, type Sport } from '../src/model/points';
+import { POINTS_SD, fitPoints, probabilities, type Final, type Sport } from '../src/model/points';
 import { ROOT } from '../src/paths';
 import { CfbdClient } from '../src/sources/cfbd';
 import { normalCdf } from '../src/util/math';
@@ -100,7 +100,8 @@ function picks(xs: Side[], gap: number): string {
 }
 
 function report(sport: Sport, ps: Pred[]): void {
-  const sd = sport === 'cfb' ? { m: 13.5, t: 16 } : { m: 10.95, t: 15 };
+  const sd = { m: POINTS_SD[sport].margin, t: POINTS_SD[sport].total };
+  const lineSd = sport === 'cfb' ? 13.5 : 10.95; // the closing line's own error, as everywhere else
   const seasons = [...new Set(ps.map((p) => p.season))].sort();
   console.log(`\n## ${sport}-points-v1, walk-forward, ${ps.length} projected games (${seasons[0]}-${seasons.at(-1)})\n`);
   console.log('| Season | Games | Team MAE | Margin MAE model / line | Total MAE model / book | Win Brier model / line |\n|---|---:|---:|---:|---:|---:|');
@@ -108,7 +109,7 @@ function report(sport: Sport, ps: Pred[]): void {
     const [mg, tt] = [margins(xs), totals(xs)];
     const lined = xs.filter((p) => p.spread !== null && p.hp !== p.ap);
     const brier = (q: (p: Pred) => number) => mean(lined.map((p) => (q(p) - Number(p.hp > p.ap)) ** 2));
-    console.log(`| ${name} | ${xs.length} | ${f(mean(xs.flatMap((p) => [Math.abs(p.hp - p.h), Math.abs(p.ap - p.a)])))} | ${f(mean(mg.map((x) => Math.abs(x.y - x.m))))} / ${f(mean(mg.map((x) => Math.abs(x.y - x.v))))} (${mg.length}) | ${f(mean(tt.map((x) => Math.abs(x.y - x.m))))} / ${f(mean(tt.map((x) => Math.abs(x.y - x.v))))} (${tt.length}) | ${f(brier((p) => normalCdf((p.h - p.a) / sd.m)), 4)} / ${f(brier((p) => normalCdf(-p.spread! / sd.m)), 4)} |`);
+    console.log(`| ${name} | ${xs.length} | ${f(mean(xs.flatMap((p) => [Math.abs(p.hp - p.h), Math.abs(p.ap - p.a)])))} | ${f(mean(mg.map((x) => Math.abs(x.y - x.m))))} / ${f(mean(mg.map((x) => Math.abs(x.y - x.v))))} (${mg.length}) | ${f(mean(tt.map((x) => Math.abs(x.y - x.m))))} / ${f(mean(tt.map((x) => Math.abs(x.y - x.v))))} (${tt.length}) | ${f(brier((p) => normalCdf((p.h - p.a) / sd.m)), 4)} / ${f(brier((p) => normalCdf(-p.spread! / lineSd)), 4)} |`);
   };
   for (const s of seasons) row(String(s), ps.filter((p) => p.season === s));
   row('All', ps);
