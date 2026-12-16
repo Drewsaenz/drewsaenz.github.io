@@ -25,7 +25,8 @@ export interface Matchup {
 }
 
 const mean = (a: number[]) => a.reduce((sum,x) => sum+x,0) / a.length;
-export function fitPoints(sport: Sport, finals: Final[], cutoff: string) {
+/** `trial` is for `npm run points:backtest` only: the snapshot and the export always use the defaults. */
+export function fitPoints(sport: Sport, finals: Final[], cutoff: string, trial: { prior?: number; home?: number } = {}) {
   const basketball = sport === 'cbb';
   const unit = (g: Final) => basketball ? g.possessions! : 1;
   const past = finals.filter(g => Date.parse(g.start) < Date.parse(cutoff) &&
@@ -33,7 +34,7 @@ export function fitPoints(sport: Sport, finals: Final[], cutoff: string) {
   const baseline = past.length ? mean(past.map(g => (g.home_points+g.away_points)/(2*unit(g)))) : 0;
   const tempo = past.length ? mean(past.map(unit)) : 1;
   // Home advantage is a fixed starting assumption, split equally between teams.
-  const venue = (g: Matchup) => g.neutral_site ? 0 : (basketball ? 3 : 2.5) / 2;
+  const venue = (g: Matchup) => g.neutral_site ? 0 : (trial.home ?? (basketball ? 3 : 2.5)) / 2;
   const teams = new Map<string,{attack:number; allowance:number; pace:number; n:number}>();
   const empty = () => ({attack:0, allowance:0, pace:0, n:0});
   const rows = past.flatMap(g => {
@@ -47,7 +48,7 @@ export function fitPoints(sport: Sport, finals: Final[], cutoff: string) {
     return [obs(g.home_team,g.away_team,g.home_points-venue(g)), obs(g.away_team,g.home_team,g.away_points+venue(g))];
   });
   // Alternating ridge least squares, shrinking small samples toward league average.
-  const prior = basketball ? 5 : 3;
+  const prior = trial.prior ?? (basketball ? 5 : 3);
   for (let pass=0; pass<16; pass++) {
     for (const t of teams.values()) t.attack = 0;
     for (const r of rows) {

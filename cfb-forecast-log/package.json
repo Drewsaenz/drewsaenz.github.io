@@ -38,6 +38,7 @@
     "v5:check": "tsx scripts/v5.ts check",
     "v6:fit": "tsx scripts/v6.ts fit",
     "v6:check": "tsx scripts/v6.ts check",
+    "points:backtest": "tsx scripts/points.ts",
     "m1:fit": "tsx scripts/m1.ts fit",
     "m1:check": "tsx scripts/m1.ts check",
     "kalshi:series": "tsx scripts/m1.ts series",
