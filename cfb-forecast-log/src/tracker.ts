@@ -43,6 +43,9 @@ export interface TrackerState {
   jobs: JobRun[];
 }
 
+/** Ratings that did not move after a week with fewer rated-team games than this are expected, not stale. */
+const QUIET_WEEK_GAMES = 5;
+
 const JOBS = ['ratings', 'snapshot:tuesday', 'snapshot:report', 'snapshot:friday', 'snapshot:pregame', 'resolve', 'report', 'news:extract', 'news:availability'];
 /** Jobs that run many times a day: one bad run is noise, a run of them is an outage (a dead API key, a changed page). */
 const FREQUENT_JOBS = new Set(['news:extract', 'news:availability']);
@@ -123,7 +126,16 @@ export function collectState(db: Db, now: Date, logText: string, report: { file:
     const tuesdayTaken = db
       .prepare(`SELECT 1 FROM forecasts f JOIN games g ON g.game_id = f.game_id WHERE f.snapshot_kind = 'tuesday' AND g.season = ? AND g.week = ? LIMIT 1`)
       .get(lastRated.season, lastRated.week);
-    if (stale.length > 0 && tuesdayTaken) {
+    // After a week with next to no games (Army-Navy alone, the playoff's last rounds) there is nothing to update, so
+    // unchanged is right. No games stored for that week says nothing either way, and the warning stands.
+    const { n: played } = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM games g WHERE g.season = ? AND g.week = ? AND g.completed = 1
+            AND EXISTS (SELECT 1 FROM ratings r WHERE r.season = g.season AND r.week = g.week AND r.team IN (g.home_team, g.away_team))`,
+      )
+      .get(lastRated.season, lastRated.week - 1) as { n: number };
+    const quietWeek = played > 0 && played < QUIET_WEEK_GAMES;
+    if (stale.length > 0 && tuesdayTaken && !quietWeek) {
       const names = stale.map((x) => (x.source === 'sp' ? 'SP+' : x.source.toUpperCase())).join(', ');
       warnings.push(`Week ${lastRated.week} ${names} ratings are identical to week ${lastRated.week - 1}: the source had not updated when ratings were pulled, so Tuesday's picks used last week's numbers. Re-run npm run ratings.`);
     }

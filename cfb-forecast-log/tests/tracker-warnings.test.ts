@@ -17,6 +17,12 @@ test('unchanged ratings warn only once a Tuesday snapshot used them, as one line
   const w = warns();
   assert.equal(w.length, 1);
   assert.match(w[0], /Week 13 FPI, SP\+ ratings are identical to week 12/);
+  // One game the week before (Army-Navy): nothing for the sources to update, so no warning. A full week: warn again.
+  const prev = (id: number) => game({ game_id: id, season: 2026, week: 12, home_team: `T${id}`, away_team: `T${id + 20}`, kickoff_utc: '2026-11-21T20:00:00Z', home_points: 20, away_points: 10, completed: 1 });
+  upsertGames(db, [prev(10)]);
+  assert.equal(warns().length, 0);
+  upsertGames(db, [11, 12, 13, 14].map(prev));
+  assert.equal(warns().length, 1);
 });
 
 test('a manual run after a failure clears the failed-job warning', () => {
