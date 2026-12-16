@@ -31,6 +31,7 @@ import { writeConfig } from '../src/config';
 import { openDb, type Db } from '../src/db';
 import { log, runJob } from '../src/log';
 import { seasonContext } from '../src/jobs/context';
+import { replayClock } from '../src/research';
 import { startersFromAttempts, type Starter } from '../src/model/v2';
 import { loadModelV4Config, nameMatcher, weeksMissed, type ModelV4Config, type TeamAdjustment } from '../src/model/v4';
 import { adjustmentFor, describe, loadV4Inputs, type V4Inputs } from '../src/model/v4-inputs';
@@ -126,6 +127,7 @@ if (cmd === 'fit') {
     const starters = startersFromAttempts(await cfbd.passAttempts(season), v44.qb.min_starter_share);
     const layer = freshLayer(db, cfbd, v44, season, starters);
     const old = freshLayer(db, cfbd, v43, season, starters);
+    const cutoff = replayClock(db);
     const weeks = rows.filter(({ r }) => r.season === season).map(({ r }) => r.week);
     await layer.prepare(weeks);
     await old.prepare(weeks);
@@ -135,6 +137,7 @@ if (cmd === 'fit') {
     for (const { r, mirror } of rows) {
       if (r.season !== season) continue;
       const opp = r.yes_team === r.home_team ? r.away_team : r.home_team;
+      cutoff(r.snapshot_utc);
       const injury = layer.at(opp, r.snapshot_utc, r.week).points - layer.at(r.yes_team, r.snapshot_utc, r.week).points;
       const injuryOld = old.at(opp, r.snapshot_utc, r.week).points - old.at(r.yes_team, r.snapshot_utc, r.week).points;
       const hours = (Date.parse(r.kickoff_utc) - Date.parse(r.snapshot_utc)) / HOUR;

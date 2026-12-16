@@ -1,3 +1,4 @@
+import { initResearch } from './research';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -21,6 +22,7 @@ export function openDb(file?: string): Db {
   if (!factCols.has('player_raw')) db.exec('ALTER TABLE news_facts ADD COLUMN player_raw TEXT');
   if (!factCols.has('game_ref')) db.exec('ALTER TABLE news_facts ADD COLUMN game_ref TEXT');
   if (!factCols.has('role')) db.exec('ALTER TABLE news_facts ADD COLUMN role TEXT');
+  initResearch(db);
   return db;
 }
 

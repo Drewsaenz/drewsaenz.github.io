@@ -186,8 +186,8 @@ export function teamAvail(db: Db, cfg: Avail, season: number, teamId: number, at
   const prevTip = (db.prepare(`SELECT MAX(start_utc) FROM games WHERE season = ? AND (home_team_id = ? OR away_team_id = ?) AND start_utc < ? AND status <> 'cancelled'`).pluck().get(season, teamId, teamId, atIso) as string | null) ?? null;
   const facts = db
     .prepare(`SELECT id, athlete_id, player, status, scope, game_ref, confidence, as_of, source_channel, source_url, model FROM news_facts
-      WHERE team_id = ? AND athlete_id IS NOT NULL AND as_of <= ? AND as_of >= ?`)
-    .all(teamId, atIso, `${season - 1}-07-01`) as FactRow[];
+      WHERE team_id = ? AND athlete_id IS NOT NULL AND as_of <= ? AND extracted_at <= ? AND as_of >= ?`)
+    .all(teamId, atIso, atIso, `${season - 1}-07-01`) as FactRow[];
   const lastPlayed = new Map(regs.map((r) => [r.athlete_id, r.last_played]));
   // Facts about non-regulars still need lastPlayed so stale ones drop out of any listing.
   const statuses = layerStatuses(facts, { prevTip, atIso, cfg: cfg.sources, lastPlayed });

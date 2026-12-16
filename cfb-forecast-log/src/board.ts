@@ -10,7 +10,8 @@ import { qbFlags } from './news';
 import { probToMargin } from './projection';
 
 /** Bid/ask gap (cents) above which a maker fill at the bid is unlikely. */
-export const WIDE_SPREAD_CENTS = 5;
+import { tagFor, takerFee, WIDE_SPREAD_CENTS } from './score';
+export { tagFor, WIDE_SPREAD_CENTS };
 
 /** SEC members (CFBD names), for the board's SEC filter. */
 export const SEC_TEAMS = new Set(['Alabama', 'Arkansas', 'Auburn', 'Florida', 'Georgia', 'Kentucky', 'LSU', 'Mississippi State', 'Missouri', 'Oklahoma', 'Ole Miss', 'South Carolina', 'Tennessee', 'Texas', 'Texas A&M', 'Vanderbilt']);
@@ -39,6 +40,8 @@ export interface BoardRow {
   /** The spread model's (m1-margin) line for this team when it has a row for the game, else null. */
   m1_line: number | null;
   edge: number;
+  net?: number | null;
+  ticker?: string;
   bid: number | null;
   ask: number | null;
   tag: BoardTag;
@@ -87,13 +90,6 @@ export function fmtLine(x: number | null): string {
   return `${x > 0 ? '+' : '−'}${Math.abs(x)}`;
 }
 
-export function tagFor(edge: number, model: number, vegas: number | null, bid: number | null, ask: number | null, cfg: ScoringConfig): BoardTag {
-  if (edge < cfg.edge_min) return 'none';
-  if (vegas !== null && Math.abs(model - vegas) >= cfg.news_gap_min) return 'news';
-  if (bid === null || ask === null || ask - bid > WIDE_SPREAD_CENTS) return 'wide';
-  return 'edge';
-}
-
 export function buildBoard(raw: Raw[], flags: Map<number, string[]>, cfg: ScoringConfig, m1Home: Map<number, number> = new Map()): BoardRow[] {
   // ticker -> { v1, v2, ... }
   const sides = new Map<string, { r: Raw; v1: number | null; v2: number | null; v4: number | null; v41: number | null; v5: number | null; v51: number | null; v53: number | null }>();
@@ -136,6 +132,8 @@ export function buildBoard(raw: Raw[], flags: Map<number, string[]>, cfg: Scorin
       vegas_line: r.vegas_spread == null ? (r.vegas_prob === null ? null : probToLine(r.vegas_prob)) : r.yes_team === r.home_team ? r.vegas_spread : -r.vegas_spread,
       m1_line: m1Home.has(r.game_id) ? Math.round((r.yes_team === r.home_team ? -m1Home.get(r.game_id)! : m1Home.get(r.game_id)!) * 2) / 2 || 0 : null,
       edge,
+      ticker: r.ticker,
+      net: r.yes_ask == null ? null : model - r.yes_ask / 100 - takerFee(r.yes_ask / 100, cfg.taker_fee_rate),
       bid: r.yes_bid,
       ask: r.yes_ask,
       tag: tagFor(edge, model, r.vegas_prob, r.yes_bid, r.yes_ask, cfg),
@@ -143,7 +141,7 @@ export function buildBoard(raw: Raw[], flags: Map<number, string[]>, cfg: Scorin
       outcome: r.outcome,
     };
     const prev = best.get(r.game_id);
-    if (!prev || row.edge > prev.edge) best.set(r.game_id, row);
+    if (!prev || row.edge > prev.edge || (row.edge === prev.edge && r.ticker.localeCompare(prev.ticker!) < 0)) best.set(r.game_id, row);
   }
   return [...best.values()].sort((a, b) => b.edge - a.edge);
 }
@@ -225,7 +223,7 @@ export function renderBoard(b: BoardView, fmtTime: (iso: string) => string): str
       return `<tr data-tag="${r.tag}" data-sec="${isSecGame(r) ? 1 : 0}">
   <td class="g"><div class="team">${esc(r.team)}${tag}${result}</div><div class="sub">vs ${esc(r.opponent)} · ${esc(fmtTime(r.kickoff_utc))}</div>${qb}</td>
   <td class="trk">${track(r, b.edge_min)}</td>
-  <td class="num edge ${r.edge >= b.edge_min ? 'pos' : ''}" data-l="Edge">${r.edge >= 0 ? '+' : '−'}${Math.round(Math.abs(r.edge) * 100)}</td>
+  <td class="num edge ${r.edge >= b.edge_min ? 'pos' : ''}" data-l="Edge">${r.edge >= 0 ? '+' : '−'}${Math.round(Math.abs(r.edge) * 100)}${r.net == null ? '' : `<div class="sub">${(r.net * 100).toFixed(1)}¢ net</div>`}</td>
   <td class="num mdl" data-l="${modelLabel.replace('Model ', '')}">${p2(r.model)}${v1note}</td>
   <td class="num" data-l="Kalshi">${p2(r.kalshi)}<div class="sub">${r.bid ?? '—'}¢ / ${r.ask ?? '—'}¢</div></td>
   <td class="num" data-l="Vegas">${p2(r.vegas)}${gap === '' ? '' : `<div class="sub">${Math.round(Math.abs(gap) * 100) === 0 ? 'same as Kalshi' : `Kalshi ${Math.round(Math.abs(gap) * 100)} ${gap > 0 ? 'higher' : 'lower'}`}</div>`}</td>

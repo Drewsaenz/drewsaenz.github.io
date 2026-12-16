@@ -46,6 +46,7 @@ export function decide(p: PendingForecast, g: GameRow | undefined, now: Date): D
   }
   const kick = Date.parse(g.kickoff_utc);
   const lead = kick - Date.parse(p.snapshot_utc);
+  if (!Number.isFinite(lead) || lead <= 0) return { kind: 'void', reason: 'snapshot at or after revised kickoff' };
   // Scheduled snapshots are taken in the game's own week, so a long lead means the game moved.
   // Manual runs log every open market, including games weeks away: a long lead is normal there.
   if (p.snapshot_kind !== 'manual' && lead > MAX_LEAD_DAYS * DAY) return { kind: 'void', reason: 'game moved to a later date after this forecast' };

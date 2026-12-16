@@ -9,6 +9,9 @@
  * Fresh inputs first (fail loud, write nothing): CBBD games and lines for today and tomorrow, today's ratings if missing,
  * Kalshi's open markets. Read-only everywhere; no orders, no Kalshi auth.
  */
+import { recordChecks, recordResearch } from '../../cfb-forecast-log/src/research';
+import { DATA_DIR } from './paths';
+import { PROVIDERS } from './model/data';
 import type { Db } from './db';
 import { type Cbbd } from './cbbd';
 import { listOpenMarkets, loadAliases, mapMarkets, resolveTeam, cents, type Mapped } from './kalshi';
@@ -92,6 +95,7 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
   if (haveRatings < 300) await syncRatingHistory(db, api, season, { from: rdate, to: rdate }, { now });
 
   const markets = await listOpenMarkets(opts.fetchImpl);
+  const observed = (opts.now ?? new Date()).toISOString();
   opts.log(`Kalshi: ${markets.length} open markets`);
   const games = new Map((db.prepare(`SELECT game_id, season, start_utc, status, neutral_site, home_team_id, home_team, away_team_id, away_team, home_elo_start, away_elo_start FROM games WHERE season = ?`).all(season) as StoredGame[]).map((g) => [g.game_id, g]));
   const teams = new Set(db.prepare('SELECT school FROM teams').pluck().all() as string[]);
@@ -109,7 +113,7 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
     opts.warn(`Polymarket prices unavailable (${(e as Error).message}); poly columns left empty`);
   }
 
-  const wanted = selectFor(kind, mapped, games, now);
+  const wanted = selectFor(kind, mapped, games, new Date(observed));
   const taken = rowKind === 'manual' ? new Set<number>() : gamesWithKind(db, rowKind);
   const selected = wanted.filter((m) => !taken.has(m.game.game_id));
   const done = new Set(wanted.filter((m) => taken.has(m.game.game_id)).map((m) => m.game.game_id));
@@ -169,6 +173,26 @@ export async function snapshot(db: Db, api: Cbbd, kind: Kind, opts: { now?: Date
   db.transaction(() => {
     for (const m of selected) upMarket.run(m.market.ticker, m.game.game_id, m.yes_team, m.market.close_time ?? null);
     for (const r of rows) inserted += insert.run(r).changes;
+    if (rowKind === 'pregame') recordChecks(db, wanted.map(({game,market}) => ({
+      game_id:game.game_id, start:game.start_utc, ticker:market.ticker,
+      bid:cents(market.yes_bid_dollars),ask:cents(market.yes_ask_dollars),
+    })), observed);
+    recordResearch(db, {
+      sport:'cbb',season,at:snapshot_utc,kind:rowKind,logFile:DATA_DIR+'/jobs.log',warn:opts.warn,
+      games:selected.map(m=>games.get(m.game.game_id)!),
+      book:id=>{
+        const ls = db.prepare('SELECT provider,over_under AS total FROM lines WHERE game_id=? AND spread IS NOT NULL ORDER BY provider').all(id) as {provider:string;total:number|null}[];
+        return PROVIDERS.map(name=>ls.find(l=>l.provider===name)).find(Boolean) ?? ls[0];
+      },
+      inputs:({game_id})=>{
+        const g=games.get(game_id)!;
+        return {observed, teams:[g.home_team_id,g.away_team_id].map(id=>({
+          id, availability:availOf(id), net:nr.get(season,id,snapshot_utc,3),
+          elo:id===g.home_team_id?g.home_elo_start:g.away_elo_start,
+          facts:db.prepare('SELECT id,as_of,extracted_at FROM news_facts WHERE team_id=? AND as_of<=? AND extracted_at<=?').all(id,snapshot_utc,snapshot_utc),
+        }))};
+      },
+    });
   })();
   opts.log(`forecasts: ${inserted} inserted, ${rows.length - inserted} already present; CBBD calls ${api.calls}`);
   return { inserted, selected: selected.length };
@@ -190,7 +214,8 @@ export function resolve(db: Db, now = new Date()): { graded: number; voided: num
   db.transaction(() => {
     for (const p of pending) {
       const lead = Date.parse(p.start_utc) - Date.parse(p.snapshot_utc);
-      if (p.snapshot_kind === 'pregame' && lead > 3 * 3_600_000) voided += voidRow.run(p.id, 'tip moved after the pregame snapshot', at).changes;
+      if (lead <= 0) voided += voidRow.run(p.id, 'snapshot at or after revised tip', at).changes
+      else if (p.snapshot_kind === 'pregame' && lead > 3 * 3_600_000) voided += voidRow.run(p.id, 'tip moved after the pregame snapshot', at).changes;
       else if (p.snapshot_kind === 'morning' && lead > 24 * 3_600_000) voided += voidRow.run(p.id, 'game moved to a later day after the morning snapshot', at).changes;
       else if (p.status === 'cancelled' || (p.status !== 'final' && now.getTime() - Date.parse(p.start_utc) > 4 * 86_400_000)) voided += voidRow.run(p.id, `not played (${p.status})`, at).changes;
       else if (p.status === 'final' && p.home_points !== null && p.away_points !== null && p.home_points !== p.away_points) {
@@ -221,7 +246,7 @@ export function scores(db: Db, since = '0000'): ScoreRow[] {
     .prepare(`SELECT f.snapshot_kind kind, f.model_version model, f.game_id, f.ticker, f.my_prob p, f.market_mid k, f.vegas_prob v, f.poly_mid pm, f.outcome y
       FROM forecasts f WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual' AND f.snapshot_utc >= ?
         AND f.id NOT IN (SELECT forecast_id FROM forecast_voids)
-        AND f.ticker = (SELECT MIN(x.ticker) FROM forecasts x WHERE x.game_id = f.game_id)`)
+        AND f.ticker = (SELECT MIN(x.ticker) FROM forecasts x WHERE x.game_id = f.game_id AND x.snapshot_kind=f.snapshot_kind AND x.model_version=f.model_version AND x.outcome IS NOT NULL AND x.id NOT IN (SELECT forecast_id FROM forecast_voids))`)
     .all(since) as { kind: string; model: string; p: number; k: number | null; v: number | null; pm: number | null; y: number }[];
   const groups = new Map<string, typeof rows>();
   for (const r of rows) groups.set(`${r.kind}|${r.model}`, [...(groups.get(`${r.kind}|${r.model}`) ?? []), r]);

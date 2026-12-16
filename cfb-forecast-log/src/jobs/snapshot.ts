@@ -9,6 +9,8 @@
  * Everything is validated first; rows are written in one transaction.
  * Idempotent via the partial UNIQUE index on (game_id, ticker, kind, model).
  */
+import { recordChecks, recordResearch, type Book } from '../research';
+import { DATA_DIR } from '../paths';
 import { POLY_SERIES, listPolyEvents, mapPolyEvents, polyPrice, type PolyQuote } from '../../../cbb-forecast-log/src/polymarket';
 import { loadAliases, loadCfbdConfig, loadModelConfig } from '../config';
 import { resolveTeam } from '../teams';
@@ -156,6 +158,7 @@ runJob(`snapshot:${rowKind}`, async () => {
   const kalshi = new KalshiClient();
   await kalshi.confirmSeries();
   const markets = await kalshi.listMarkets('open');
+  const observed = new Date().toISOString();
   log.info(`Kalshi: ${markets.length} open markets in ${kalshi.cfg.series_ticker}`);
   // Markets for later weeks CFBD has not filled in yet (title games, FCS playoffs) are skipped, not fatal.
   const weekKicks = games.filter((g) => g.week === week).map((g) => Date.parse(g.kickoff_utc));
@@ -164,7 +167,7 @@ runJob(`snapshot:${rowKind}`, async () => {
   // Which games this snapshot kind covers. Never a game that has already kicked off.
   const wanted = mapped.filter(({ game }) => {
     const kick = Date.parse(game.kickoff_utc);
-    if (kick <= now.getTime()) return false;
+    if (kick <= Date.parse(observed)) return false;
     if (kind === 'tuesday' || kind === 'report' || kind === 'friday') return game.week === week && !tooEarlyFor(game.kickoff_utc, now);
     if (kind === 'pregame') return kick - now.getTime() <= PREGAME_WINDOW_MS;
     return true;
@@ -201,7 +204,8 @@ runJob(`snapshot:${rowKind}`, async () => {
     }
   }
 
-  // Closing lines for every week that has a selected game (normally just one).
+  const books = new Map<number, Book>();
+  // Snapshot lines for every week that has a selected game (normally just one).
   const spreads = new Map<number, number | null>();
   // The home team's Kalshi mid, used only to settle a line the books have flipped (isFlippedLine).
   const homeMid = new Map<number, number>();
@@ -216,6 +220,7 @@ runJob(`snapshot:${rowKind}`, async () => {
       const g = games.find((x) => x.game_id === raw.game_id);
       const flip = g !== undefined && raw.home_team === g.away_team;
       const l = !flip ? raw : { ...raw, spread: raw.spread === null ? null : -raw.spread, books: raw.books.map((b) => ({ ...b, spread: -b.spread })) };
+      books.set(l.game_id, {provider:l.provider,total:l.total});
       if (isFlippedLine(l.books)) {
         const fixed = resolveFlippedLine(l.books, loadCfbdConfig().line_provider_priority, homeMid.get(l.game_id) ?? null);
         log.warn(`game ${l.game_id}: books disagree on the favorite (${l.books.map((b) => `${b.provider} ${b.spread}`).join(', ')}); using ${fixed ?? 'no line'} (agrees with Kalshi)`);
@@ -358,6 +363,9 @@ runJob(`snapshot:${rowKind}`, async () => {
       const [y6, o6] = [adjFor6(m.yes_team, snapshot_utc), adjFor6(opponent, snapshot_utc)];
       p6 = predictV5(v6, { p1: symmetricV1(pred.prob, mirror?.prob ?? null), pVegas: v1Row.vegas_prob, injuryPoints: o6.points - y6.points, hoursToKickoff: hours });
       rows.push({ ...v1Row, model_version: v6.model_version, my_prob: p6 });
+      rows.push({ ...v1Row, model_version: 'v6-no-news', my_prob: predictV5(v6, {
+        p1: symmetricV1(pred.prob, mirror?.prob ?? null), pVegas: v1Row.vegas_prob, injuryPoints: 0, hoursToKickoff: hours,
+      }) });
       if (y6.points > 0.05 || o6.points > 0.05) log.info(`  v6 ${describe(y6)} | ${describe(o6)}`);
     }
     if (m1 && !spreadRows.some((r) => r.game_id === g.game_id)) {
@@ -427,6 +435,18 @@ runJob(`snapshot:${rowKind}`, async () => {
     saveStarters(db, season, starters.values()); // who starts, for the board's QB flags
     for (const r of polyRows) inserted += insert.run(r).changes;
     for (const r of spreadRows) spreadInserted += insertSpread.run(r).changes;
+    if (rowKind === 'pregame') recordChecks(db, wanted.map(m => ({
+      game_id:m.game.game_id, start:m.game.kickoff_utc, ticker:m.ticker, bid:m.yes_bid, ask:m.yes_ask,
+    })), observed);
+    recordResearch(db, {
+      sport:'cfb',season,at:snapshot_utc,kind:rowKind,logFile:DATA_DIR+'/jobs.log',warn:s=>log.warn(s),
+      games:selected.map(m=>m.game), book:id=>books.get(id),
+      inputs:g=>({observed, teams:[g.home_team,g.away_team].map(team=>({
+        team,starter:starters.get(team),v53:adj53.get(team),v6:adj6.get(team),m1:adj51.get(team),
+        ratings:Object.fromEntries([...ratings].map(([source,values])=>[source,values.get(team)])),
+        facts:db.prepare(`SELECT id,as_of,extracted_at FROM news_facts WHERE team=? AND as_of<=? AND extracted_at<=? AND (scope='season' OR julianday(?) - julianday(as_of)<=10)`).all(team,snapshot_utc,snapshot_utc,snapshot_utc),
+      }))}),
+    });
   })();
   if (m1) log.info(`spread forecasts: ${spreadInserted} inserted, ${spreadRows.length - spreadInserted} already present`);
   log.info(`forecasts: ${inserted} inserted, ${rows.length - inserted} already present (idempotent); CFBD calls this run: ${cfbd.callCount}`);

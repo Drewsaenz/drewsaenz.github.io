@@ -41,11 +41,12 @@ export function board(db: ReadDb, date?: string, now = new Date()): Row {
   const since = new Date(Date.parse(`${day}T12:00:00Z`) - 5 * 86_400_000).toISOString();
   const flags = db.prepare(`SELECT status, COUNT(DISTINCT player) n FROM news_facts WHERE team_id = ? AND as_of >= ? AND as_of <= ? AND player IS NOT NULL AND position <> 'coach'
       AND COALESCE(game_ref, 'unknown') <> 'previous' AND status IN ('out', 'doubtful', 'questionable') GROUP BY status`);
-  const order = ['pregame', 'morning', 'manual'];
+
   const out = games.map((g) => {
     const rows = rowsFor.all(g.game_id, g.home_team) as Row[];
-    const kind = order.find((k) => rows.some((r) => r.kind === k)) ?? null;
-    const latest = (model: string) => rows.filter((r) => r.kind === kind && r.model === model).pop() ?? null;
+    const current = rows.filter((r) => !r.voided && r.kind !== 'manual').pop() ?? rows.filter((r) => !r.voided).pop() ?? rows.at(-1);
+    const kind = current?.kind ?? null;
+    const latest = (model: string) => rows.filter((r) => r.kind === kind && r.at === current?.at && r.model === model).pop() ?? null;
     const m = latest(MAIN);
     const r = latest(RAW);
     const a3 = latest(AVAIL);
@@ -146,7 +147,7 @@ export function results(db: ReadDb): Row {
     .prepare(`SELECT f.snapshot_kind kind, f.model_version model, f.game_id, f.my_prob p, f.market_mid k, f.poly_mid pm, f.vegas_prob v, f.outcome y, g.start_utc, g.home_team, g.away_team, g.home_points, g.away_points, m.yes_team
       FROM forecasts f JOIN games g ON g.game_id = f.game_id JOIN markets m ON m.ticker = f.ticker
       WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual' AND f.id NOT IN (SELECT forecast_id FROM forecast_voids)
-        AND f.ticker = (SELECT MIN(x.ticker) FROM forecasts x WHERE x.game_id = f.game_id)`)
+        AND f.ticker = (SELECT MIN(x.ticker) FROM forecasts x WHERE x.game_id = f.game_id AND x.snapshot_kind=f.snapshot_kind AND x.model_version=f.model_version AND x.outcome IS NOT NULL AND x.id NOT IN (SELECT forecast_id FROM forecast_voids))`)
     .all() as Row[];
   const score = (rs: Row[]) => {
     const k = rs.filter((r) => r.k !== null);

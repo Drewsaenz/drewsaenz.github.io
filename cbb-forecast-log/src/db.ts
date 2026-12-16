@@ -1,3 +1,4 @@
+import { initResearch } from '../../cfb-forecast-log/src/research';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -17,6 +18,7 @@ export function openDb(file?: string): Db {
   const cols = new Set((db.prepare('PRAGMA table_info(forecasts)').all() as { name: string }[]).map((c) => c.name));
   if (cols.size > 0) for (const [name, type] of [['poly_bid', 'REAL'], ['poly_ask', 'REAL'], ['poly_mid', 'REAL'], ['poly_slug', 'TEXT']]) if (!cols.has(name)) db.exec(`ALTER TABLE forecasts ADD COLUMN ${name} ${type}`);
   db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+  initResearch(db);
   return db;
 }
 

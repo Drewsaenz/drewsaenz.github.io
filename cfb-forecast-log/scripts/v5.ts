@@ -20,6 +20,7 @@ import { writeConfig } from '../src/config';
 import { openDb } from '../src/db';
 import { log, runJob } from '../src/log';
 import { seasonContext } from '../src/jobs/context';
+import { replayClock } from '../src/research';
 import { startersFromAttempts } from '../src/model/v2';
 import { logit } from '../src/model/v3';
 import { loadModelV4Config, type TeamAdjustment } from '../src/model/v4';
@@ -77,7 +78,9 @@ if (cmd === 'fit') {
     const inputs = await loadV4Inputs(cfbd, v41, season, week);
     const starters = startersFromAttempts(await cfbd.passAttempts(season), v41.qb.min_starter_share);
     const cache = new Map<string, TeamAdjustment>();
+    const cutoff = replayClock(db);
     const adj = (team: string, at: string) => {
+      cutoff(at);
       const k = `${team}|${at}`;
       if (!cache.has(k)) cache.set(k, adjustmentFor(db, v41, inputs as V4Inputs, starters, team, at));
       return cache.get(k)!;

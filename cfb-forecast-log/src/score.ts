@@ -20,6 +20,9 @@ export interface ScoreRow {
   home_team?: string;
   away_team?: string;
   kickoff_utc?: string;
+  // The canonical ticker is stable for calibration. The board can select its mirror for trading.
+  entry?: ScoreRow | null;
+  yes_team?: string;
 }
 
 export interface Accuracy {
@@ -47,11 +50,17 @@ export interface AccuracyComparison {
   market: Accuracy;
   vegas: Accuracy;
   poly: Accuracy;
+  paired?: { market: Accuracy; vegas: Accuracy; poly: Accuracy };
 }
 
 /** Brier/log loss for my_prob, market_mid and vegas_prob side by side (each over the rows where it exists). */
 export function compareAccuracy(rows: ScoreRow[]): AccuracyComparison {
   return {
+    paired: {
+      market: accuracy(rows.filter(r => r.market_mid != null).map(r => ({p:r.my_prob,y:r.outcome}))),
+      vegas: accuracy(rows.filter(r => r.vegas_prob != null).map(r => ({p:r.my_prob,y:r.outcome}))),
+      poly: accuracy(rows.filter(r => r.poly_mid != null).map(r => ({p:r.my_prob,y:r.outcome}))),
+    },
     mine: accuracy(rows.map((r) => ({ p: r.my_prob, y: r.outcome }))),
     market: accuracy(rows.filter((r) => r.market_mid !== null).map((r) => ({ p: r.market_mid!, y: r.outcome }))),
     vegas: accuracy(rows.filter((r) => r.vegas_prob !== null).map((r) => ({ p: r.vegas_prob!, y: r.outcome }))),
@@ -131,10 +140,42 @@ export interface RowTrade {
  *   Taker: pay the ask (YES at yes_ask, NO at 100 - yes_bid), pay the fee.
  *   Maker: assume a fill at the bid (YES at yes_bid, NO at 100 - yes_ask), no fee.
  */
+export const WIDE_SPREAD_CENTS = 5;
+export function tagFor(edge: number, model: number, vegas: number | null, bid: number | null, ask: number | null, cfg: ScoringConfig) {
+  if (edge + 1e-12 < cfg.edge_min) return 'none';
+  if (vegas !== null && Math.abs(model - vegas) + 1e-12 >= cfg.news_gap_min) return 'news';
+  if (bid == null || ask == null || !(bid > 0 && ask < 100 && bid <= ask) || ask - bid > WIDE_SPREAD_CENTS) return 'wide';
+  return model > ask / 100 + takerFee(ask / 100, cfg.taker_fee_rate) ? 'edge' : 'none';
+}
+
+type Offer = Pick<ScoreRow, 'ticker'|'my_prob'|'market_mid'|'vegas_prob'|'yes_bid'|'yes_ask'>;
+export function chooseOffer<T extends Offer>(rows: T[], cfg: ScoringConfig) {
+  const best = rows.filter(r => r.market_mid != null).sort((a,b) =>
+    (b.my_prob - b.market_mid!) - (a.my_prob - a.market_mid!) || (a.ticker ?? '').localeCompare(b.ticker ?? ''))[0];
+  if (!best) return null;
+  const gap = best.my_prob - best.market_mid!;
+  const tag = tagFor(gap, best.my_prob, best.vegas_prob, best.yes_bid, best.yes_ask, cfg);
+  const ask = best.yes_ask == null ? null : best.yes_ask / 100;
+  const fee = ask == null ? null : takerFee(ask, cfg.taker_fee_rate);
+  return { best, tag, gap, ask, fee, net: ask == null ? null : best.my_prob - ask - fee! };
+}
+
+/** Preserve one stable ticker for accuracy, score only the exact board selection for P&L. */
+export function boardScores<T extends ScoreRow>(rows: T[], cfg: ScoringConfig): T[] {
+  const key = (r: T) => [r.game_id, r.snapshot_kind, r.model_version].join('|');
+  const groups = groupBy(rows, key);
+  return onePerGame(rows).map(r => {
+    const offer = chooseOffer(groups.get(key(r))!, cfg);
+    return { ...r, entry: offer?.tag === 'edge' ? offer.best : null };
+  });
+}
+
 export function rowTrade(r: ScoreRow, cfg: ScoringConfig): RowTrade | 'noquote' | 'below' {
+  if (r.entry === null) return 'below';
+  if (r.entry) r = r.entry;
   if (r.market_mid === null || r.yes_bid === null || r.yes_ask === null) return 'noquote';
   const edge = r.my_prob - r.market_mid;
-  if (Math.abs(edge) < cfg.edge_min) return 'below';
+  if (Math.abs(edge) + 1e-12 < cfg.edge_min) return 'below';
   const buyYes = edge > 0;
   const won = buyYes ? r.outcome === 1 : r.outcome === 0;
   const takerPrice = (buyYes ? r.yes_ask : 100 - r.yes_bid) / 100;

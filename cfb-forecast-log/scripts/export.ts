@@ -22,7 +22,7 @@ import { openDb, loadRatings } from '../src/db';
 import { loadEnv, optionalInt, requireEnv } from '../src/env';
 import { log, runJob } from '../src/log';
 import { assertFitted, homeIndicator, predictV1, vegasProb } from '../src/model/v1';
-import { loadModelV4Config } from '../src/model/v4';
+import { seasonPoints } from '../src/research';
 import { probToMargin, spPoints, splitScore } from '../src/projection';
 import { seasonFor } from '../src/season';
 import { CfbdClient } from '../src/sources/cfbd';
@@ -42,7 +42,7 @@ runJob('export', async () => {
   loadEnv();
   const model = loadModelConfig();
   assertFitted(model);
-  const v4 = loadModelV4Config();
+  const main = 'v5.3-fused';
   const sd = model.constants.vegas_std_dev;
   const now = new Date();
   const cfbd = new CfbdClient(requireEnv('CFBD_API_KEY'));
@@ -54,6 +54,7 @@ runJob('export', async () => {
   if (ratingsWeek === null) throw new Error(`no ratings stored for ${season}; run \`npm run ratings\` first`);
   const ratings = loadRatings(db, season, ratingsWeek);
   const sp = await cfbd.spUnits(season);
+  const project = seasonPoints(db,'cfb',season,now.toISOString());
 
   const left = games
     .filter((g) => (g.home_team === TEAM || g.away_team === TEAM) && !g.completed && Date.parse(g.kickoff_utc) > now.getTime())
@@ -76,16 +77,17 @@ runJob('export', async () => {
     const home = homeIndicator(TEAM, g.home_team, g.neutral_site === 1);
     const v1 = predictV1(model, { yes_team: TEAM, opponent, home, ratings });
     if (!v1) throw new Error(`fewer than ${model.constants.min_sources} rating sources cover ${TEAM} vs ${opponent}`);
-    const row = logged.get(g.game_id, TEAM, v4.model_version) as { my_prob: number; snapshot_kind: string; snapshot_utc: string; market_mid: number | null } | undefined;
+    const row = logged.get(g.game_id, TEAM, main) as { my_prob: number; snapshot_kind: string; snapshot_utc: string; market_mid: number | null } | undefined;
     const prob = row?.my_prob ?? v1.prob;
-    const margin = probToMargin(prob, sd);
+    const independent = project(g);
+    const margin = independent ? (isHome ? independent.margin : -independent.margin) : probToMargin(v1.prob, sd);
 
     const us = sp.teams.get(TEAM);
     const them = sp.teams.get(opponent);
     if (!us || !them) throw new Error(`SP+ has no offense/defense for ${!us ? TEAM : opponent}`);
     const spTotal = spPoints(us.off, them.def, sp.avg) + spPoints(them.off, us.def, sp.avg);
     const line = lines.get(g.game_id);
-    const total = line?.total ?? spTotal;
+    const total = independent?.total ?? spTotal;
     const score = splitScore(total, margin);
 
     out.push({
@@ -94,13 +96,13 @@ runJob('export', async () => {
       kickoff: g.kickoff_utc,
       opponent,
       site: g.neutral_site ? 'neutral' : isHome ? 'home' : 'away',
-      model: row ? v4.model_version : model.model_version,
+      model: row ? main : model.model_version,
       modelAt: row ? `${row.snapshot_kind} ${row.snapshot_utc}` : `ratings week ${ratingsWeek}`,
       winProb: round3(prob),
       v1Prob: round3(v1.prob),
       margin: round1(margin),
       total: round1(total),
-      totalSource: line?.total != null ? `vegas (${line.provider})` : 'sp+',
+      totalSource: independent ? 'cfb-points-v1' : 'sp+',
       spTotal: round1(spTotal),
       score: { team: round1(score.team), opp: round1(score.opp) },
       vegas: line?.spread != null ? { margin: round1(isHome ? -line.spread : line.spread), total: line.total, winProb: round3(vegasProb(model, line.spread, isHome)), provider: line.provider } : null,
@@ -115,8 +117,8 @@ runJob('export', async () => {
     ratingsWeek,
     sources: [...ratings.keys()].sort(),
     method:
-      'Win probability from the cfb-forecast-log model (v4-avail when this week\'s snapshot is logged, else v1-blend on the latest ratings). ' +
-      `Margin = that probability through a normal curve with sd ${sd}. Total = the Vegas over/under when posted, else SP+ offense plus the opponent's SP+ defense minus the national average, both sides.`,
+      'Win probability from the cfb-forecast-log model (v5.3-fused when this week\'s snapshot is logged, else v1-blend on the latest ratings). ' +
+      'Scores use opponent-adjusted team scoring, with SP+ totals and v1 margin as an early-season fallback. Sportsbook totals are shown for comparison.',
     games: out,
   };
 

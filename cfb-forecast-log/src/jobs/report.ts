@@ -15,7 +15,7 @@ import { isoWeekLabel } from '../season';
 import { qbFlags } from '../news';
 import { ATS_BREAK_EVEN, loadModelM1Config, scoreSpreads } from '../model/m1';
 import type { Db } from '../db';
-import { calibration, compareAccuracy, edgeDecay, groupBy, hypotheticalPnl, newsCheck, onePerGame, type ScoreRow } from '../score';
+import { boardScores, calibration, compareAccuracy, edgeDecay, groupBy, hypotheticalPnl, newsCheck, onePerGame, type ScoreRow } from '../score';
 
 /** Short role label for a focus model's heading. */
 function focusRole(model: string): string {
@@ -27,7 +27,7 @@ function focusRole(model: string): string {
 
 export function buildReport(allRows: ScoreRow[], cfg = loadScoringConfig(), now = new Date(), flags: Map<number, string[]> = new Map()): string {
   // Each game has a market per team; score one of the pair so no game counts twice.
-  const rows = onePerGame(allRows);
+  const rows = boardScores(allRows, cfg);
   const out: string[] = [];
   out.push(
     `# cfb-forecast-log report ${isoWeekLabel(now)}`,
@@ -67,6 +67,13 @@ export function buildReport(allRows: ScoreRow[], cfg = loadScoringConfig(), now 
     }
     out.push('');
 
+    out.push('Matched Brier scores, model / market (games)', '');
+    for (const [kind, kr] of byKind) {
+      const a = compareAccuracy(kr);
+      const match = (key: 'market'|'vegas'|'poly') => a[key].n ? `${f(a.paired![key].brier)} / ${f(a[key].brier)} (${a[key].n})` : 'n/a';
+      out.push(`- ${kind} · Kalshi ${match('market')} · Vegas ${match('vegas')} · Polymarket ${match('poly')}`);
+    }
+    out.push('');
     // 2. Calibration
     for (const [kind, kr] of byKind) {
       out.push(`### Calibration (${kind})`, '', '| bin | N | predicted | observed |', '|---|---:|---:|---:|');
@@ -77,7 +84,7 @@ export function buildReport(allRows: ScoreRow[], cfg = loadScoringConfig(), now 
     }
 
     // 3. Hypothetical P&L
-    out.push(`### Hypothetical P&L (1 contract, |edge| >= ${cfg.edge_min})`, '', '| snapshot | style | qualifying | wins | P&L | risked | ROI |', '|---|---|---:|---:|---:|---:|---:|');
+    out.push(`### Hypothetical P&L (Board Edge only, 1 contract, gap >= ${cfg.edge_min})`, '', '| snapshot | style | qualifying | wins | P&L | risked | ROI |', '|---|---|---:|---:|---:|---:|---:|');
     const pnlByKind = new Map<string, ReturnType<typeof hypotheticalPnl>>();
     for (const [kind, kr] of byKind) {
       const p = hypotheticalPnl(kr, cfg);
@@ -121,7 +128,7 @@ export function buildReport(allRows: ScoreRow[], cfg = loadScoringConfig(), now 
     const kindUsed = byKind.has('tuesday') ? 'tuesday' : byKind.has('pregame') ? 'pregame' : null;
     const kindLabel = kindUsed === 'pregame' ? 'pregame (kickoff)' : 'Tuesday';
     const tues = (kindUsed && byKind.get(kindUsed)) || modelRows;
-    const acc = compareAccuracy(tues);
+    const acc = compareAccuracy(tues.filter(r => r.market_mid != null));
     const beats = acc.mine.brier !== null && acc.market.brier !== null ? (acc.mine.brier < acc.market.brier ? 'beats' : 'does not beat') : 'cannot yet be compared to';
     summaries.push(`${model}: my Brier ${f(acc.mine.brier)} ${beats} the market's ${f(acc.market.brier)} on ${acc.mine.n} resolved ${kindLabel} rows.`);
     if (d.games > 0 && d.tuesday.mine.brier !== null && d.tuesday.market.brier !== null && d.pregame.mine.brier !== null && d.pregame.market.brier !== null) {
@@ -207,7 +214,7 @@ if (require.main === module) {
         `SELECT f.game_id, f.ticker, f.snapshot_kind, f.model_version, f.my_prob, f.market_mid, f.poly_mid, f.vegas_prob, f.yes_bid, f.yes_ask, f.outcome,
                 g.home_team, g.away_team, g.kickoff_utc
            FROM forecasts f JOIN games g ON g.game_id = f.game_id
-          WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual'`,
+          WHERE f.outcome IS NOT NULL AND f.snapshot_kind <> 'manual' AND NOT EXISTS (SELECT 1 FROM forecast_voids v WHERE v.forecast_id=f.id)`,
       )
       .all() as ScoreRow[];
     const now = new Date();

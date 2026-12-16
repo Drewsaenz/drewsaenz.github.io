@@ -8,7 +8,7 @@
  */
 import { DEFAULT_FOCUS_MODELS, type ScoringConfig } from './config';
 import type { Db } from './db';
-import { calibration, compareAccuracy, groupBy, hypotheticalPnl, onePerGame, rowTrade, type AccuracyComparison, type CalibrationBin, type PnlReport, type ScoreRow } from './score';
+import { boardScores, calibration, compareAccuracy, groupBy, hypotheticalPnl, onePerGame, rowTrade, type AccuracyComparison, type CalibrationBin, type PnlReport, type ScoreRow } from './score';
 
 export interface ResultRow extends ScoreRow {
   season: number;
@@ -89,7 +89,7 @@ export function collectResults(db: Db, cfg: ScoringConfig): ResultsView | null {
         ORDER BY g.kickoff_utc, f.ticker`,
     )
     .all(top.model_version) as ResultRow[];
-  const view = buildResults(top.model_version, onePerGame(rows), cfg);
+  const view = buildResults(top.model_version, boardScores(rows, cfg), cfg);
   const all = db
     .prepare(
       `SELECT f.game_id, f.ticker, f.snapshot_kind, f.model_version, f.my_prob, f.market_mid, f.vegas_prob, f.yes_bid, f.yes_ask, f.outcome,
@@ -190,7 +190,7 @@ export function buildResults(modelVersion: string, rows: ResultRow[], cfg: Scori
     if (typeof t === 'string') continue;
     taker += t.takerPnl;
     maker += t.makerPnl;
-    const team = t.side === 'yes' ? r.yes_team : `not ${r.yes_team}`;
+    const team = t.side === 'yes' ? (r.entry?.yes_team ?? r.yes_team) : `not ${r.yes_team}`;
     trades.push({ n: trades.length + 1, label: `Wk ${r.week} · ${team} · ${t.won ? 'won' : 'lost'}`, taker, maker });
   }
   return {
@@ -379,11 +379,11 @@ export function renderResults(r: ResultsView): string {
   ].filter((b): b is [string, number] => b[1] !== null).sort((a, b) => a[1] - b[1])[0]?.[0];
   const tile = (label: string, value: string, sub: string, lead = false, gap: number | null = null) =>
     `<div class="tile${lead ? ' lead' : ''}"><div class="tl">${esc(label)}</div><div class="tv">${esc(value)}</div><div class="ts">${esc(sub)}</div>${gap === null ? '' : `<div class="ts ${gap > 0.0005 ? 'pos' : gap < -0.0005 ? 'neg' : ''}">${esc(ahead(gap))}</div>`}</div>`;
-  const gapTo = (b: number | null) => (b === null || o.mine.brier === null ? null : b - o.mine.brier);
+  const gapTo = (b: number | null, matched = o.mine.brier) => b === null || matched === null ? null : b - matched;
   const tiles = `<div class="tiles">
     ${tile('Model Brier', f3(o.mine.brier), best === 'Model' ? 'Most accurate so far' : `Behind ${best}`, best === 'Model')}
-    ${tile('Kalshi Brier', f3(o.market.brier), `${o.market.n} picks`, false, gapTo(o.market.brier))}
-    ${tile('Vegas Brier', f3(o.vegas.brier), `${o.vegas.n} picks`, false, gapTo(o.vegas.brier))}
+    ${tile('Kalshi Brier', f3(o.market.brier), `${o.market.n} picks`, false, gapTo(o.market.brier, o.paired?.market.brier))}
+    ${tile('Vegas Brier', f3(o.vegas.brier), `${o.vegas.n} picks`, false, gapTo(o.vegas.brier, o.paired?.vegas.brier))}
     ${tile('Hypothetical P&L', money(r.pnl.taker.pnl), `${r.pnl.taker.n} taker trades · ROI ${pct(r.pnl.taker.roi)}`)}
   </div>`;
 
@@ -510,7 +510,7 @@ ${versusCard(r.versus ?? [])}
 </section>
 <section class="card">
   <div class="label">Hypothetical profit</div>
-  <div class="small">Running total if you had bought one contract whenever the model and Kalshi disagreed by ${(r.pnl.edge_min * 100).toFixed(0)} points or more.</div>
+  <div class="small">Running total if you had bought one contract on the board’s Edge selections only. Minimum gap of ${(r.pnl.edge_min * 100).toFixed(0)} points, tight quote, no Vegas flag and positive value after fees.</div>
   ${legend(P2)}
   ${pnlChart}
   ${pnlTable}
