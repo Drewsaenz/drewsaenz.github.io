@@ -7,9 +7,9 @@
  * rows (hard rule 1 untouched) and exports only probabilities and scores, never
  * the FEI numbers themselves.
  *
- * The probability is the latest scheduled (non-manual) v4-avail row for that
+ * The probability is the latest scheduled (non-manual) v5.3-fused row for that
  * game when one is logged (this week's game, once the Tuesday snapshot has run),
- * else v1-blend on the latest stored ratings. v4's availability inputs only
+ * else v1-blend on the latest stored ratings. v5.3's line and availability only
  * cover the coming game, so later weeks are ratings-only.
  *
  * CFBD budget: the schedule and SP+ come from the jobs' cache; lines are one
@@ -22,7 +22,6 @@ import { openDb, loadRatings } from '../src/db';
 import { loadEnv, optionalInt, requireEnv } from '../src/env';
 import { log, runJob } from '../src/log';
 import { assertFitted, homeIndicator, predictV1, vegasProb } from '../src/model/v1';
-import { seasonPoints } from '../src/research';
 import { probToMargin, spPoints, splitScore } from '../src/projection';
 import { seasonFor } from '../src/season';
 import { CfbdClient } from '../src/sources/cfbd';
@@ -54,7 +53,6 @@ runJob('export', async () => {
   if (ratingsWeek === null) throw new Error(`no ratings stored for ${season}; run \`npm run ratings\` first`);
   const ratings = loadRatings(db, season, ratingsWeek);
   const sp = await cfbd.spUnits(season);
-  const project = seasonPoints(db,'cfb',season,now.toISOString());
 
   const left = games
     .filter((g) => (g.home_team === TEAM || g.away_team === TEAM) && !g.completed && Date.parse(g.kickoff_utc) > now.getTime())
@@ -79,15 +77,14 @@ runJob('export', async () => {
     if (!v1) throw new Error(`fewer than ${model.constants.min_sources} rating sources cover ${TEAM} vs ${opponent}`);
     const row = logged.get(g.game_id, TEAM, main) as { my_prob: number; snapshot_kind: string; snapshot_utc: string; market_mid: number | null } | undefined;
     const prob = row?.my_prob ?? v1.prob;
-    const independent = project(g);
-    const margin = independent ? (isHome ? independent.margin : -independent.margin) : probToMargin(v1.prob, sd);
+    const margin = probToMargin(prob, sd);
 
     const us = sp.teams.get(TEAM);
     const them = sp.teams.get(opponent);
     if (!us || !them) throw new Error(`SP+ has no offense/defense for ${!us ? TEAM : opponent}`);
     const spTotal = spPoints(us.off, them.def, sp.avg) + spPoints(them.off, us.def, sp.avg);
     const line = lines.get(g.game_id);
-    const total = independent?.total ?? spTotal;
+    const total = line?.total ?? spTotal;
     const score = splitScore(total, margin);
 
     out.push({
@@ -102,7 +99,7 @@ runJob('export', async () => {
       v1Prob: round3(v1.prob),
       margin: round1(margin),
       total: round1(total),
-      totalSource: independent ? 'cfb-points-v1' : 'sp+',
+      totalSource: line?.total != null ? `vegas (${line.provider})` : 'sp+',
       spTotal: round1(spTotal),
       score: { team: round1(score.team), opp: round1(score.opp) },
       vegas: line?.spread != null ? { margin: round1(isHome ? -line.spread : line.spread), total: line.total, winProb: round3(vegasProb(model, line.spread, isHome)), provider: line.provider } : null,
@@ -118,7 +115,7 @@ runJob('export', async () => {
     sources: [...ratings.keys()].sort(),
     method:
       'Win probability from the cfb-forecast-log model (v5.3-fused when this week\'s snapshot is logged, else v1-blend on the latest ratings). ' +
-      'Scores use opponent-adjusted team scoring, with SP+ totals and v1 margin as an early-season fallback. Sportsbook totals are shown for comparison.',
+      `Margin = that probability through a normal curve with sd ${sd}. Total = the Vegas over/under when posted, else SP+ offense plus the opponent's SP+ defense minus the national average, both sides.`,
     games: out,
   };
 

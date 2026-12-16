@@ -585,10 +585,9 @@ Snapshot guards (2026-12-08, audit items 11 to 13; times in `src/schedule.ts`, A
 `npm run export -- --team Texas --out <file.json>` (`scripts/export.ts`, math in `src/projection.ts`): the team's remaining
 regular-season games with win probability and a projected score, for `~/Desktop/Home/stat-dash` (`npm run forecast` there).
 Writes no rows. Since 2026-12-16: probability = latest scheduled v5.3-fused row for the game if logged (v4-avail before), else
-v1-blend on the latest ratings week. Margin and total = the points model (`cfb-points-v1`); without a projection, margin = sd 13.5
-normal quantile of v1's probability and total = SP+ off + opp SP+ def - national average, both sides (checked 2026-11-05 on 96
-posted totals: bias -0.2, MAE 4.1). The Vegas total is shown for comparison only. Probability and score come from different
-models, so they need not agree. Exports probabilities and scores only, never FEI numbers.
+v1-blend on the latest ratings week. Margin = sd 13.5 normal quantile of that probability, so score and win chance agree; total =
+Vegas over/under when posted, else SP+ off + opp SP+ def - national average, both sides (checked 2026-11-05 on 96 posted totals:
+bias -0.2, MAE 4.1). The points model fed the scores for a few hours on 2026-12-16 and was taken out after its backtest lost to the line. Exports probabilities and scores only, never FEI numbers.
 
 ### `app` (on demand): Forecast Desk
 
