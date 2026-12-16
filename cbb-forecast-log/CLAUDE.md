@@ -126,6 +126,22 @@ the next snapshot of that kind (one snapshot per game and kind).
 - Player box scores: `daily --players` pulls the last 2 days (2 calls); 2021-2027 are stored.
 - `npm run avail:check [-- --date YYYY-MM-DD] [--all]` previews a day: players, statuses, outlets, points.
 
+- Since 2026-12-16 only facts already stored at the snapshot time count (`extracted_at`), so a replay sees what the
+  snapshot could have seen.
+
+## Points model and research records (kept by Drew 2026-12-16)
+
+Shared with football: `../cfb-forecast-log/src/model/points.ts` (`cbb-points-v1`) and `../cfb-forecast-log/src/research.ts`.
+Full description in that project's CLAUDE.md ("Points model", "Research records"). An edit there changes both sports.
+
+- `cbb-points-v1`: projected score from this season's finals with box scores. Points per possession (attack, allowance) times
+  projected pace, prior 5 games, home 3 points, margin sd 10.95, total sd 15; needs 3 games per team. No market input, no
+  backtest yet. Not a `forecasts` row and not shown on the board.
+- `forecast_research` (one row per game and snapshot kind, tied to v2-anchor) and `price_checks` (pregame Kalshi quotes) live in
+  `data/cbb.db`, append-only. The pick rules and fee come from the football `config/scoring.json`. Nothing displays them yet.
+- `resolve` also voids a row whose snapshot is at or after the revised tip.
+- The basketball board reads each game's newest scheduled snapshot that is not voided, and every model from that same snapshot.
+
 ## Basketball screen in Forecast Desk (2026-12-12, for sharing with Nick)
 
 Forecast Desk (`../cfb-forecast-log`, `npm run app`, port 3300) has a Football / Basketball switch. Basketball is `/cbb`:

@@ -363,6 +363,54 @@ Fit (`npm run v6:fit`, `config/model-v6.json`; `-- --dry-run` writes nothing, `-
 - In the replay the layer puts points on 271 team-snapshots (v4.3: 317) and coaching changes are 7% of them (17%).
 - `npm run v6:check` previews this week; `npm run v4:check -- --v44` shows the layer.
 
+### Control `v6-no-news` (`model_version = 'v6-no-news'`, kept by Drew 2026-12-16)
+
+v6-fused with the injury term set to zero: same coefficients (`config/model-v6.json`), same symmetric v1, same line. Logged
+beside v6 at every snapshot that logs v6. Not a candidate model: it exists so v6 minus v6-no-news on the same games measures
+what the injury layer is worth, which the v6 fit could not say (0.1819 with, 0.1820 without on 61 games). Identical to v6 when
+neither team has an injury term, and at kickoff, when the fade is zero; compare on games where the two differ. Read as
+"Also logged", never as the model.
+
+## Points model (`src/model/points.ts`, `cfb-points-v1` and `cbb-points-v1`, kept by Drew 2026-12-16)
+
+Projects each team's score, independent of the market: no spread, total, Kalshi price, rating source or injury goes in. One
+file serves both sports. Its output goes to `forecast_research` (below), never to `forecasts`, so no Brier table, board
+column or model pick reads it.
+
+- Per team: attack and allowance (points above league average scored and given up), from this season's finished games before
+  the snapshot. Alternating ridge least squares, 16 passes, shrunk toward average by a prior of 3 games (basketball 5).
+  Refit from scratch at every snapshot; no config file, nothing stored but the inputs on each row.
+- Football works in points per game (the feed has no drive counts) and uses only games between two SP+-rated teams.
+  Basketball works in points per possession times a projected pace, skipping games outside 35 to 140 possessions.
+- Home advantage is fixed, not fit: 2.5 points (basketball 3), split between the teams, 0 on a neutral field.
+- No projection when either team has fewer than 3 games, or when the game itself is already among the finished ones.
+- `probabilities`: normal around the projection, margin sd 13.5 (basketball 10.95), total sd 16 (15), with a push share on
+  whole-number lines. Gives home win, home cover against the Vegas spread, and over/under against the book total.
+- Every constant is in the code and is a prior. **No backtest has been run.** Changing one after rows exist needs a new
+  version string (`pointVersion` in `src/research.ts`).
+- It can disagree with the main model on the same game: on 2026-12-16 v5.3 had Texas 90% over Boise State while this had
+  Texas by 10.5 (about 78%) and Vegas had 19.
+
+### Research records (`src/research.ts`, both sports, 2026-12-16)
+
+Two append-only tables (triggers refuse update and delete), created by `openDb` in each project's own database and written
+inside the snapshot's transaction, so an error here fails the snapshot.
+
+- `forecast_research`: one row per game and snapshot kind (never `manual`), tied to the main model's forecast row (v5.3-fused;
+  basketball v2-anchor). Freezes what the board would have picked then: team, tag, cost (ask plus fee), fee, net value; the
+  points projection and its probabilities; the book and its total; the inputs as JSON (ratings, starters, injury items,
+  ids of the facts in hand, scoring config); and `news`, the health of the extraction job.
+- `price_checks`: at each pregame run, every Kalshi quote for a game starting within 90 minutes, when both sides exist and
+  are within 5 cents. Taken on every run, also for games that already have their pregame row, so later ones get nearer the close.
+- News health (`newsHealth`) reads `data/jobs.log`: "credit balance", "job failed", "stale" (no success in 3 hours) or
+  "unverified". The snapshot still runs and warns. Added the week the API balance ran out (2026-12-15 and 16).
+- `scorecard`, `researchReport`, `summary` and `describeProjection` grade and describe these rows: paper entries on Edge
+  picks, closing line value (last valid midpoint in the final 30 minutes minus cost), score and total errors against the
+  book. **Nothing calls them yet**: no report, page or command shows this table.
+- `replayClock`: `v5:fit` and `v6:fit` now see only facts already extracted at each snapshot's time. The stored v5 and v6
+  coefficients were fit before this.
+- Neither table is in the public or private feed. Paper records only: no order code.
+
 ## Spread model m1 (`src/model/m1.ts`, `model_version = 'm1-margin'`, approved by Drew 2026-11-22)
 
 A point-spread model trained on final scoring margins (not a win probability turned into points). Rows go to
@@ -522,9 +570,11 @@ Snapshot guards (2026-12-08, audit items 11 to 13; times in `src/schedule.ts`, A
 
 `npm run export -- --team Texas --out <file.json>` (`scripts/export.ts`, math in `src/projection.ts`): the team's remaining
 regular-season games with win probability and a projected score, for `~/Desktop/Home/stat-dash` (`npm run forecast` there).
-Writes no rows. Probability = latest scheduled v4-avail row for the game if logged, else v1-blend on the latest ratings week.
-Margin = sd 13.5 normal quantile of that probability; total = Vegas over/under when posted, else SP+ off + opp SP+ def - national
-average, both sides (checked 2026-11-05 on 96 posted totals: bias -0.2, MAE 4.1). Exports probabilities and scores only, never FEI numbers.
+Writes no rows. Since 2026-12-16: probability = latest scheduled v5.3-fused row for the game if logged (v4-avail before), else
+v1-blend on the latest ratings week. Margin and total = the points model (`cfb-points-v1`); without a projection, margin = sd 13.5
+normal quantile of v1's probability and total = SP+ off + opp SP+ def - national average, both sides (checked 2026-11-05 on 96
+posted totals: bias -0.2, MAE 4.1). The Vegas total is shown for comparison only. Probability and score come from different
+models, so they need not agree. Exports probabilities and scores only, never FEI numbers.
 
 ### `app` (on demand): Forecast Desk
 
@@ -608,7 +658,7 @@ normal quantile. No line, no availability. Reads only: no rows, no model_version
 ### Which models to read (Drew, 2026-11-09)
 
 Read three: **v5.3-fused** (main model; v5-fused until 2026-11-12, v5.1-fused until 2026-11-23), **v3-anchor** (market baseline), **v1-blend** (raw-ratings check). The others
-(v2, v4, v4.1) keep logging but are not read. The weekly report puts the three first, summarizes only them, and
+(v2, v4, v4.1, v6-no-news) keep logging but are not read. The weekly report puts the three first, summarizes only them, and
 scores the rest (v6-fused included, until Drew switches to it) below an "Also logged, not read" divider (`focus_models` in config/scoring.json overrides the
 default list in `src/config.ts`). The tracker board shows v5 as "the model" once its rows exist.
 
@@ -634,6 +684,14 @@ two are mirror images. `onePerGame` keeps the alphabetically first ticker per
 (game, snapshot kind, model) before anything is scored, in the report and in the
 tracker's results view. Both markets are still logged. Before this, every N,
 calibration count and P&L figure counted each game twice.
+
+**Board picks only (2026-12-16).** The P&L in the report and the results view now follows the board: one YES on the side the
+model likes more, and only when its tag is Edge (`boardScores`, `chooseOffer`). `tagFor` (moved here from `src/board.ts`) needs
+the gap at `edge_min`, no Vegas disagreement of `news_gap_min`, a quote within 5 cents, and a probability above the ask plus
+the taker fee. The board shows that net value in cents under the edge. P&L figures are not comparable with reports before this
+date. Accuracy still uses the one stable ticker per game. Comparisons with Kalshi, Vegas and Polymarket are matched: the model
+is scored on the games where that price exists. Voided rows are left out of the report, and `resolve` voids a row whose
+snapshot is at or after the game's (revised) kickoff.
 
 ## Report format (`reports/YYYY-WW.md`)
 
